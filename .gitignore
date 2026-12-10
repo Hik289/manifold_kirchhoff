@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+.DS_Store
+.pytest_cache/
+data/*
+!data/DATA_INSTRUCTIONS.md
+runs/
+logs/
+figures/output/*
+!figures/output/.gitkeep
