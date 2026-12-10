@@ -1,6 +1,7 @@
 """Tables and macros of the stochastic-gradient (minibatch) wave of Gaussian free fields.
 Writes figures/output/tables/mb_grid_rows.tex   (appendix: test NLL of every method at every step size),
-       figures/output/tables/mb_block_rows.tex  (main text: block of the image-field table, same columns as tab:gff),
+       figures/output/tables/mb_block_rows.tex  (main text: minibatch block of tab:gff, test NLL),
+       figures/output/tables/mb_inp_rows.tex    (appendix: minibatch block of tab:gff-inpaint, inpainting error),
        figures/output/tables/mb_ablation_rows.tex (appendix: ablations on SVHN, r=3),
        figures/output/tables/mb_macros.tex      (numbers quoted in the text).
 Step size of every method: the one with the lowest final training NLL on the full training set.
@@ -12,7 +13,7 @@ alignment rule over whole columns, one tie rule); the macros quoted in running t
 like the decimals of the text)."""
 import os, math
 import minibatch_lib as M
-from results_lib import NA, FAIL, Num, num, mnum, auto_dec, tex_rows, gff_cells, gff_config, GFF_FMT
+from results_lib import NA, FAIL, Num, num, mnum, auto_dec, tex_rows, gff_cells, gff_config, gff_split, GFF_FMT
 import runstore as RS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -44,14 +45,19 @@ def selected(runs, best, key, meth):
     return 'fail' if r['failed'] else r
 
 
+def grid_dec(x):
+    """decimals of a test NLL in the appendix grids: two below 10, none above (the main-text table keeps three)"""
+    return 2 if abs(x) < 9.995 else 0
+
+
 def run_cell(r, sel):
-    """cell of one run of a step-size grid: FAIL if it failed, else its test NLL (Num; three decimals below 10, one
-    below 100, none above), bold if it is the selected run sel; NA if the run is missing"""
+    """cell of one run of a step-size grid: FAIL if it failed, else its test NLL (Num, grid_dec decimals), bold if
+    it is the selected run sel; NA if the run is missing"""
     if r is None:
         return NA
     if r['failed']:
         return FAIL
-    return Num(r['test'], auto_dec(r['test']), bold=r is sel)
+    return Num(r['test'], grid_dec(r['test']), bold=r is sel)
 
 
 def plain_nll(x):
@@ -76,7 +82,7 @@ def grid_rows(runs, best):
             pre = r'\rowcolor{oursbg}' if meth in ('kadam_d', 'ours_ng') else ''
             if meth == 'ours_ng':
                 r = row.get(NG_LR)
-                t = (FAIL if r['failed'] else num(r['test'], 3)) if r else NA
+                t = (FAIL if r['failed'] else num(r['test'], 2)) if r else NA
                 rows.append(pre + TEXNAME[meth] + r' & \multicolumn{6}{c}{' + t +
                             r' at the Fisher-scoring step size $\eta=2$}' + f' & {nf}/{len(row)}' + r' \\')
                 continue
@@ -105,11 +111,13 @@ def block_rows(runs, best):
                 'lbfgs_bt': None}
         for m in ('adam', 'adam_bt', 'kadam_d', 'ours_ng'):
             recs[m] = selected(runs, best, key, m)
-        name = DSNAME[ds] if ds != last else ''
+        name = dict(DSNAME, fmnist='F-MNIST')[ds] if ds != last else ''
         last = ds
         rows.append([name, gff_config(16, rad)] + gff_cells(recs))
     lines = tex_rows(rows, GFF_FMT)
-    open(os.path.join(SD, 'mb_block_rows.tex'), 'w').write('\n'.join(lines) + '\n')
+    nll, inp = gff_split(lines)       # test NLL: tab:gff (main text); inpainting: tab:gff-inpaint (appendix)
+    open(os.path.join(SD, 'mb_block_rows.tex'), 'w').write('\n'.join(nll) + '\n')
+    open(os.path.join(SD, 'mb_inp_rows.tex'), 'w').write('\n'.join(inp) + '\n')
     return lines
 
 

@@ -1,5 +1,5 @@
 <div align="center">
-  <h1>VariogramAdam: Adaptive Optimization of Gaussian Graphical Models with Signed Edge Weights</h1>
+  <h1>VariogramAdam: Stable Adaptive Optimization of Gaussian Graphical Models with Signed Edge Weights</h1>
   <p>
     <a href="#-citation"><img alt="ICML 2027 submission" src="https://img.shields.io/badge/ICML%202027-submission-1f4e9c.svg"></a>
     <a href="pyproject.toml"><img alt="Python 3.9+" src="https://img.shields.io/badge/Python-3.9%2B-3776AB.svg?logo=python&logoColor=white"></a>
@@ -242,7 +242,7 @@ python scripts/summarize_results.py              # the main tables as text (--ma
 | Image patches with exact gradients | `GFF_DS=svhn python figures/fig_gff.py` |
 | Result tables and the numbers quoted in the text | `figures/make_results_tex.py`, `figures/make_minibatch_tex.py` |
 | Ablation | `figures/make_ablation.py` |
-| Trust-region control, margins and checks | `figures/make_appendix_tables.py` |
+| Numerical checks of the predictions | `figures/make_appendix_tables.py` |
 | Numerical verification of the theory | `scripts/verify_theory.py` |
 | Cost per step | `experiments/bench_cost.py` |
 
@@ -327,7 +327,7 @@ The tests check that:
 
 ```bibtex
 @inproceedings{variogramadam2027,
-  title     = {VariogramAdam: Adaptive Optimization of Gaussian Graphical Models with Signed Edge Weights},
+  title     = {VariogramAdam: Stable Adaptive Optimization of Gaussian Graphical Models with Signed Edge Weights},
   author    = {Anonymous},
   booktitle = {International Conference on Machine Learning (ICML), submission},
   year      = {2027}

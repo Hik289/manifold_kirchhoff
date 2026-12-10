@@ -26,6 +26,8 @@ SUP = str.maketrans('0123456789-', '\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u
 GFF_METHODS = ['w \u2265 0', 'Adam', 'Adam + bt', 'L-BFGS', 'VariogramAdam', 'VariogramAdam-N']
 TEACHER_METHODS = ['Adam', 'Adam + clamp', 'Adam + bt', 'log-Adam', 'L-BFGS', 'Newton', 'VariogramAdam',
                    'VariogramAdam-N']
+DS_LONG = {'F-MNIST': 'Fashion-MNIST'}                     # row labels of the one-column tables of the paper
+MODEL = {'Real line susceptances': 'real', 'Positive planted weights': 'positive', 'Signed planted weights': 'signed'}
 ABLATION_COLS = ['VariogramAdam (\u03c1 = 0.5)', 'moments in edge units', '\u03c1 = 0.25', '\u03c1 = 0.9',
                  'no trust region']
 
@@ -88,7 +90,7 @@ def plain(cell, md):
     s = re.sub(r'\\(rowcolor|cellcolor)\{[^}]*\}(\[[^]]*\]\[[^]]*\])?', '', s)
     s = s.replace('\\midrule', '')
     s = _tabular(s)
-    s = re.sub(r'\\multicolumn\{\d+\}\{[^}]*\}\{', '{', s)
+    s = re.sub(r'\\multicolumn\{\d+\}\{(?:[^{}]|\{\})*\}\{', '{', s)       # column spec may hold @{}
     s = _replace_cmd(s, 'phantom', lambda x: '')
     s = _replace_cmd(s, 'llap', lambda x: x)
     s = s.replace('$\\log_{10}$', 'log10')
@@ -135,13 +137,15 @@ def table(head, rows, md, align=None):
 
 
 def gff_tables(tables, md):
-    """two tables (test NLL, inpainting error), each with the exact-gradient and the minibatch block of tab:gff"""
+    """two tables (test NLL, inpainting error), each with the exact-gradient and the minibatch block; the test NLL
+    rows are those of tab:gff, the inpainting rows those of tab:gff-inpaint"""
     out = {}
-    blocks = [('exact gradients, 2000 iterations', 'gff_table_rows.tex'),
-              ('minibatches of 4000 patches, 2000 epochs', 'mb_block_rows.tex')]
-    for name, lo in (('GFF_NLL', 2), ('GFF_INPAINT', 8)):
+    blocks = ('exact gradients, 2000 iterations', 'minibatches of 4000 patches, 2000 epochs')
+    files = {'GFF_NLL': ('gff_table_rows.tex', 'mb_block_rows.tex'),
+             'GFF_INPAINT': ('gff_inp_rows.tex', 'mb_inp_rows.tex')}
+    for name, fnames in files.items():
         rows = []
-        for title, fname in blocks:
+        for title, fname in zip(blocks, fnames):
             path = os.path.join(tables, fname)
             if not os.path.exists(path):
                 continue
@@ -149,8 +153,8 @@ def gff_tables(tables, md):
             for cells in rows_of(path):
                 data = plain(cells[0], md) or data
                 patch, radius = plain(cells[1], md).split(',')
-                rows.append([data, title, f'{patch.strip()}, {radius.strip()}'] +
-                            [plain(c, md) for c in cells[lo:lo + 6]])
+                rows.append([DS_LONG.get(data, data), title, f'{patch.strip()}, {radius.strip()}'] +
+                            [plain(c, md) for c in cells[2:8]])
         head = ['Data', 'Gradients', 'p\u00b2, r'] + GFF_METHODS
         out[name] = table(head, rows, md, align=[':--', ':--', ':--'] + ['--:'] * 6)
     return out
@@ -161,11 +165,18 @@ def robust_table(tables, md):
     for r in rows:
         if r[0] == 'VariogramAdam':
             r[0] = '**VariogramAdam (ours)**' if md else 'VariogramAdam (ours)'
-    return {'ROBUST': table(['Method', 'Runs', 'Failed', 'Below 10\u207b\u2076'], rows, md)}
+    return {'ROBUST': table(['Method', 'Failed', 'Below 10\u207b\u2076'], rows, md)}    # 176 runs each
 
 
 def teacher_table(tables, md):
-    rows = [[plain(c, md) for c in cells] for cells in rows_of(os.path.join(tables, 'teacher_table_rows.tex'))]
+    """tab:teacher-all, with the group rows of the table (kind of planted model) turned into a column"""
+    rows, model = [], ''
+    for cells in rows_of(os.path.join(tables, 'teacher_table_rows.tex')):
+        if len(cells) == 1:                                   # group row
+            title = plain(cells[0], False)
+            model = MODEL.get(title, title)
+            continue
+        rows.append([plain(cells[0], md), model] + [plain(c, md) for c in cells[1:]])
     return {'TEACHER': table(['Graph', 'Model'] + TEACHER_METHODS, rows, md,
                              align=[':--', ':--'] + ['--:'] * len(TEACHER_METHODS))}
 

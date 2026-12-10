@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: If you use this repository, please cite it using the metadata below.
-title: 'VariogramAdam: Adaptive Optimization of Gaussian Graphical Models with Signed Edge Weights'
+title: 'VariogramAdam: Stable Adaptive Optimization of Gaussian Graphical Models with Signed Edge Weights'
 type: software
 authors:
 - name: VariogramAdam Contributors
@@ -13,7 +13,7 @@ keywords:
 - signed graphs
 preferred-citation:
   type: conference-paper
-  title: 'VariogramAdam: Adaptive Optimization of Gaussian Graphical Models with Signed Edge Weights'
+  title: 'VariogramAdam: Stable Adaptive Optimization of Gaussian Graphical Models with Signed Edge Weights'
   authors:
   - name: VariogramAdam Contributors
   collection-title: International Conference on Machine Learning (ICML)

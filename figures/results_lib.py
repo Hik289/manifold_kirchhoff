@@ -305,8 +305,24 @@ def count_pct(k, n, width=3, pct_width=2):
 GFF_COLS = ('nonneg', 'adam', 'adam_bt', 'lbfgs_bt', 'kadam_d', 'ours_ng')   # each block: test NLL, inpainting
 TOL_NLL, TOL_INP = 1e-3, 0.05     # bold: within 0.001 nats per pixel / 0.05 points of the best
 # fixed column formats of tab:gff (its two blocks are written by two scripts): data, p^2 r, then test NLL (a sign
-# slot, one integer digit, three decimals) and inpainting error in % (two integer digits, two decimals)
-GFF_FMT = [None, None] + [(False, True, 1, 3)] * len(GFF_COLS) + [(False, False, 2, 2)] * len(GFF_COLS)
+# slot, one integer digit, three decimals) and inpainting error in % (two integer digits, one decimal). The test NLL
+# goes to tab:gff in the main text and the inpainting error to tab:gff-inpaint in the appendix (gff_split).
+GFF_FMT = [None, None] + [(False, True, 1, 3)] * len(GFF_COLS) + [(False, False, 2, 1)] * len(GFF_COLS)
+
+
+def gff_split(lines):
+    """Split rendered rows of tab:gff (label, label, 6 test-NLL cells, 6 inpainting cells) into the rows of the
+    test-NLL table (tab:gff) and of the inpainting table (tab:gff-inpaint); raw lines are copied to both."""
+    nll, inp = [], []
+    for ln in lines:
+        body = ln[:-len(r' \\')] if ln.endswith(r' \\') else None
+        cells = body.split(' & ') if body is not None else None
+        if cells is None or len(cells) != 2 + 2 * len(GFF_COLS):
+            nll.append(ln); inp.append(ln); continue
+        k = 2 + len(GFF_COLS)
+        nll.append(' & '.join(cells[:k]) + r' \\')
+        inp.append(' & '.join(cells[:2] + cells[k:]) + r' \\')
+    return nll, inp
 
 
 def gff_config(p, r):
@@ -320,7 +336,7 @@ def gff_cells(recs):
     record with 'test' and 'inpaint_random'. Bold by ties() on the printed values; signed-weight columns: all but
     'nonneg'. Render the rows with tex_rows(rows, GFF_FMT)."""
     out = []
-    for field, dec, scale, tol in (('test', 3, 1.0, TOL_NLL), ('inpaint_random', 2, 100.0, TOL_INP)):
+    for field, dec, scale, tol in (('test', 3, 1.0, TOL_NLL), ('inpaint_random', 1, 100.0, TOL_INP)):
         vals = []
         for c in GFF_COLS:
             r = recs.get(c)

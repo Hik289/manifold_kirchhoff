@@ -1,16 +1,18 @@
 """Generate LaTeX macros and table rows from the results (results/, read through runstore.py).
-Writes figures/output/tables/results_macros.tex (numbers quoted in the text), gff_table_rows.tex (exact-gradient block of
-tab:gff), teacher_table_rows.tex (tab:teacher-all), teacher_volt_rows.tex (tab:teacher-volt) and
+Writes figures/output/tables/results_macros.tex (numbers quoted in the text), gff_table_rows.tex and gff_inp_rows.tex
+(exact-gradient blocks of tab:gff and tab:gff-inpaint), teacher_table_rows.tex (tab:teacher-all) and
 teacher_robust_rows.tex (tab:robust). Cells are formatted by the helpers of results_lib (text-mode numbers with a
 typographic minus, padded so that decimal points line up, one tie rule for bold)."""
 import os, math, glob, json
 from results_lib import (load_teacher, load_gff, rel_gain, BASELINES, DATA, SIGNED, NA, LEFT, sci, sci_key, ties,
-                         bold, gff_cells, gff_config, count_pct, mnum, tex_rows, _ph, _fin, GFF_COLS, GFF_FMT)
+                         bold, gff_cells, gff_config, gff_split, count_pct, mnum, tex_rows, _ph, _fin, GFF_COLS,
+                         GFF_FMT)
 import runstore as RS
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SD = RS.table_dir()
 DS_NAME = {'cifar10': 'CIFAR-10', 'svhn': 'SVHN', 'fmnist': 'Fashion-MNIST', 'mnist': 'MNIST'}
+TABLE_DS = dict(DS_NAME, fmnist='F-MNIST')     # row labels of the one-column tables tab:gff, tab:gff-inpaint
 # row labels: digits in text mode like the cells (graph symbols such as K_30 stay in math)
 GRAPH_NAME = {'ieee57': 'IEEE 57-bus', 'ieee118': 'IEEE 118-bus', 'ieee300': 'IEEE 300-bus', 'lesmis': r"Les Mis\'erables",
               'karate': 'Karate club', 'grid20': 'Grid 20$\\times$20', 'knn10': '10-NN graph', 'complete30': '$K_{30}$',
@@ -21,33 +23,37 @@ GFF_ORDER = [('cifar10', 16, 2.0), ('cifar10', 16, 3.0), ('cifar10', 32, 2.0), (
 
 
 def teacher_tables(T):
-    """tab:teacher-all (GFF objective) and tab:teacher-volt: final suboptimality, bold within the printed best
-    (values below 1e-14 tie at machine precision), no bold when every signed-weight method ties."""
+    """tab:teacher-all (GFF objective): final suboptimality, one group of rows per kind of planted model, bold
+    within the printed best (values below 1e-14 tie at machine precision), no bold when every signed-weight method
+    ties."""
     order_g = ['ieee57', 'ieee118', 'ieee300', 'lesmis', 'karate', 'grid20', 'knn10', 'complete30', 'barbell15']
-    order_t = ['real', 'pos4', 'sgm4']
-    for task, fname in [('kl', 'teacher_table_rows.tex'), ('volt', 'teacher_volt_rows.tex')]:
-        meths = ['adam', 'adam_clamp', 'adam_bt', 'logadam'] + (['lbfgs_bt', 'newton_bt'] if task == 'kl' else []) + \
-                ['kadam_d', 'ours_ng']
-        rows = []
+    groups = [('real', 'Real line susceptances'), ('pos4', 'Positive planted weights'),
+              ('sgm4', 'Signed planted weights')]
+    meths = ['adam', 'adam_clamp', 'adam_bt', 'logadam', 'lbfgs_bt', 'newton_bt', 'kadam_d', 'ours_ng']
+    rows = []
+    for t, title in groups:
+        block = []
         for g in order_g:
-            for t in order_t:
-                row = T.get((g, t, task))
-                if not row:
-                    continue
-                vals = [max(row[m]['obj'], 0.0) if (m in row and not row[m]['diverged']) else None for m in meths]
-                flags = ties(vals, 0.0, key=sci_key, signed=[m in SIGNED for m in meths])
-                cells = []
-                for m, v, f in zip(meths, vals, flags):
-                    if m not in row:
-                        cells.append(NA)
-                    elif row[m]['diverged']:
-                        cells.append(LEFT if 'OutsideCone' in row[m]['status'] else r'\failval{diverged}')
-                    elif not math.isfinite(v):
-                        cells.append(NA)
-                    else:
-                        cells.append(bold(sci(v, pad=True), f))
-                rows.append(f"{GRAPH_NAME.get(g, g)} & {TEACHER_NAME.get(t, t)} & " + ' & '.join(cells) + r' \\')
-        open(os.path.join(SD, fname), 'w').write('\n'.join(rows) + '\n')
+            row = T.get((g, t, 'kl'))
+            if not row:
+                continue
+            vals = [max(row[m]['obj'], 0.0) if (m in row and not row[m]['diverged']) else None for m in meths]
+            flags = ties(vals, 0.0, key=sci_key, signed=[m in SIGNED for m in meths])
+            cells = []
+            for m, v, f in zip(meths, vals, flags):
+                if m not in row:
+                    cells.append(NA)
+                elif row[m]['diverged']:
+                    cells.append(LEFT if 'OutsideCone' in row[m]['status'] else r'\failval{diverged}')
+                elif not math.isfinite(v):
+                    cells.append(NA)
+                else:
+                    cells.append(bold(sci(v, pad=True), f))
+            block.append(f"{GRAPH_NAME.get(g, g)} & " + ' & '.join(cells) + r' \\')
+        if block:
+            rows.append(r'\rowcolor{groupbg}\multicolumn{%d}{@{}l}{\textit{%s}}\\' % (1 + len(meths), title))
+            rows += block
+    open(os.path.join(SD, 'teacher_table_rows.tex'), 'w').write('\n'.join(rows) + '\n')
 
 
 def robustness(macros):
@@ -72,7 +78,7 @@ def robustness(macros):
     rows = []
     for m, name in zip(FO, ['Adam', 'Adam + clamping', 'Adam + backtracking', 'Adam on log-weights', r'\our{}']):
         pre = r'\rowcolor{oursbg}' if m == 'kadam_d' else ''
-        rows.append(f'{pre}{name} & {tot[m]} & {count_pct(fail[m], tot[m])} & {pad(good[m], 2)} \\\\')
+        rows.append(f'{pre}{name} & {count_pct(fail[m], tot[m])} & {pad(good[m], 2)} \\\\')   # of tot[m] runs each
     open(os.path.join(SD, 'teacher_robust_rows.tex'), 'w').write('\n'.join(rows) + '\n')
 
 
@@ -155,7 +161,7 @@ def main():
         ds, p, r = key
         row = G[key]
         recs = {c: gff_record(row, c) for c in GFF_COLS}
-        name = DS_NAME[ds] if ds != last else ''
+        name = TABLE_DS[ds] if ds != last else ''
         last = ds
         rows.append([name, gff_config(p, r)] + gff_cells(recs))
         # numbers for the text: test NLL of VariogramAdam(-N) against the best Adam-type baseline
@@ -169,7 +175,9 @@ def main():
         ion = row.get('ours_ng', {}).get('inpaint_random') or float('nan')
         inp.append((ds, p, r, rel_gain(io, ib), rel_gain(ion, ib)))
     rows = tex_rows(rows, GFF_FMT)          # the fixed column formats shared with the minibatch block
-    open(os.path.join(SD, 'gff_table_rows.tex'), 'w').write('\n'.join(rows) + '\n')
+    nll_rows, inp_rows = gff_split(rows)    # test NLL: tab:gff (main text); inpainting: tab:gff-inpaint (appendix)
+    open(os.path.join(SD, 'gff_table_rows.tex'), 'w').write('\n'.join(nll_rows) + '\n')
+    open(os.path.join(SD, 'gff_inp_rows.tex'), 'w').write('\n'.join(inp_rows) + '\n')
     dense = [x for x in gnl if math.isfinite(x[3])]
     if dense:
         macros.append(f'\\newcommand{{\\GffBestDelta}}{{{mnum(-min(x[3] for x in dense), 2)}}}')

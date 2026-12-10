@@ -5,7 +5,7 @@ models: log10 of the final suboptimality; image patches: test NLL), shaded when 
 one decade or 0.01 nats (results_lib.change). A variant that fails at every step size shows 'left K' when every one
 of its runs left the cone (results_lib.left_cone), 'failed' otherwise. Row 'SVHN, minibatch': the minibatch grids
 (minibatch_lib, six step sizes, lowest final training NLL on the full training set); it is left out unless the
-grids of all variants are complete. Summary rows: planted runs ending below 1e-6 and failed runs (full batch), and
+grids of all variants are complete. Summary rows: failed runs (full batch) and
 the one-step spectral change on Les Miserables (results/mechanism.json; the columns without a measurement show the
 bound [1 - rho, 1 + rho] of thm:main-step in grey). Every decimal number, the endpoints of the spectral ranges
 included, is padded to the format of its column (results_lib.render), so that decimal points line up in each column.
@@ -21,7 +21,12 @@ VARIANTS = ['kadam_d', 'ours_e', 'kadam_rho0.25', 'kadam_rho0.9', 'kadam_rho1e9'
 RHO = {'kadam_d': 0.5, 'ours_e': 0.5, 'kadam_rho0.25': 0.25, 'kadam_rho0.9': 0.9, 'kadam_rho1e9': None}
 TEACH = [('lesmis', 'sgm4'), ('karate', 'sgm4'), ('grid20', 'sgm4'), ('ieee300', 'sgm4'), ('knn10', 'pos4'), ('lesmis', 'pos4')]
 GFF = ['cifar10', 'svhn']
-PROB = [r"Les Mis.\ (s)", r"Karate (s)", r"Grid (s)", r"IEEE 300 (s)", r"10-NN (p)", r"Les Mis.\ (p)", r"CIFAR-10", r"SVHN"]
+PROB = [r"Les Mis\'erables", r"Karate club", r"Grid 20$\times$20", r"IEEE 300-bus", r"10-NN graph", r"Les Mis\'erables",
+        r"CIFAR-10", r"SVHN"]
+# group header rows, before the row of the given index of PROB
+GROUP = {0: r'Signed planted models: $\log_{10}$ final suboptimality',
+         4: r'Positive planted models: $\log_{10}$ final suboptimality',
+         6: r'Image patches, 16$\times$16, $r={}$3: test NLL'}
 LRS = ['0.001', '0.003', '0.01', '0.03', '0.1', '0.3', '1.0', '3.0', '10.0', '30.0', '100.0']   # the common grid
 MB_LRS = [0.03, 0.1, 0.3, 1.0, 3.0, 10.0]          # the minibatch grid
 FLOOR = 1e-14                                      # machine precision of the suboptimality
@@ -184,12 +189,10 @@ def main():
             best[(prob, meth)] = min(vals) if vals else (float('inf'), float('inf'), None)
             left[(prob, meth)] = bool(lefts) and all(lefts)
 
-    rows = [r'\rowcolor{groupbg}\multicolumn{' + str(NCOL) + r'}{l}{\textit{Planted models: $\log_{10}$ final '
-            r'suboptimality}}\\']
-    for (kind, prob), pname in zip(probs, PROB):
-        if kind == 'g' and prob == GFF[0]:
-            rows.append(r'\rowcolor{groupbg}\multicolumn{' + str(NCOL) + r'}{l}{\textit{Image patches, '
-                        r'16$\times$16, $r={}$3: test NLL}}\\')
+    rows = []
+    for i, ((kind, prob), pname) in enumerate(zip(probs, PROB)):
+        if i in GROUP:
+            rows.append(r'\rowcolor{groupbg}\multicolumn{' + str(NCOL) + r'}{l}{\textit{' + GROUP[i] + r'}}\\')
         vals = [best[(prob, m)][1] for m in VARIANTS]
         lf = [left[(prob, m)] for m in VARIANTS]
         rows.append([pname] + (planted_cells(vals, lf) if kind == 't' else nll_cells(vals, lf)))
@@ -199,13 +202,12 @@ def main():
         rows.append(['SVHN, minibatch'] + nll_cells(mb, mb_left))
     rows.append(r'\midrule')
     # planted runs only (the image runs have no suboptimality); 'Failed runs' counts every full-batch run
-    rows.append([r'Runs below 10\textsuperscript{' + MINUS + '6}'] + [frac(good_t[m], runs_t[m]) for m in VARIANTS])
     rows.append(['Failed runs'] + [frac(fails[m], runs[m], fail=True) for m in VARIANTS])
     # numbers aligned on the decimal point over whole columns; the endpoints of the spectral ranges use the same
     # column formats (a nested two-line cell is not seen by tex_rows)
     lists = [r for r in rows if isinstance(r, list)]
     fmts = [col_format([r[j] for r in lists if j < len(r)]) for j in range(NCOL)]
-    rows.append([r'\begin{tabular}[c]{@{}l@{}}Spectral min\\Spectral max\end{tabular}'] + spectral_cells(fmts[1:]))
+    rows.append([r'\begin{tabular}[c]{@{}l@{}}Eigenvalue range\\(min, max)\end{tabular}'] + spectral_cells(fmts[1:]))
     rows = tex_rows(rows, fmts)
     open(os.path.join(SD, 'ablation_rows.tex'), 'w').write('\n'.join(rows) + '\n')
     print('\n'.join(rows))
