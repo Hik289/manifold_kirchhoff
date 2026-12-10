@@ -234,7 +234,7 @@ python scripts/summarize_results.py              # the main tables as text (--ma
 
 | In the paper | Script |
 | :-- | :-- |
-| One step of the method (overview figure) | `figures/fig_overview.py` |
+| One step of the method (overview figure) | `figures/fig_overview.py` (TikZ, needs `pdflatex`) |
 | Geometry of the cone and why rescaling helps | `figures/fig_theory.py` (measurements: `figures/mechanism.py`) |
 | Step-size robustness on the planted models | `figures/fig_stepsize.py` |
 | Image patches with minibatch gradients | `figures/fig_gff_mb.py`, `figures/fig_minibatch.py` |
