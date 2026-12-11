@@ -5,7 +5,7 @@ Writes figures/output/tables/mb_grid_rows.tex   (appendix: test NLL of every met
        figures/output/tables/mb_ablation_rows.tex (appendix: ablations on SVHN, r=3),
        figures/output/tables/mb_macros.tex      (numbers quoted in the text).
 Step size of every method: the one with the lowest final training NLL on the full training set.
-All 210 runs of the wave are complete (six problems x five first-order methods x six step sizes, VariogramAdam-N at
+All 210 runs of the wave are complete (six problems x five first-order methods x six step sizes, Ohm-N at
 its one step size, and the four ablation variants on SVHN, r = 3). As a safeguard against a partial fetch, the block
 of tab:gff reports a method only if its step-size grid is complete (missing cells '--'), and the appendix grids
 bold the selected step size of complete grids only. Cells use the helpers of results_lib (text-mode numbers, one
@@ -22,7 +22,7 @@ BENCH = RS.load(os.path.join(RS.DATA, 'bench_cost.json'))           # time per s
 PROBLEMS = [('cifar10', 2.0), ('cifar10', 3.0), ('svhn', 2.0), ('svhn', 3.0), ('fmnist', 2.0), ('fmnist', 3.0)]
 DSNAME = {'cifar10': 'CIFAR-10', 'svhn': 'SVHN', 'fmnist': 'Fashion-MNIST'}
 LRS = [0.03, 0.1, 0.3, 1.0, 3.0, 10.0]
-NG_LR = 2.0                       # VariogramAdam-N: the Fisher-scoring step size
+NG_LR = 2.0                       # Ohm-N: the Fisher-scoring step size
 TEXNAME = {'adam': 'Adam', 'adam_clamp': 'Adam + clamping', 'adam_bt': 'Adam + backtracking',
            'logadam': 'Adam on log-weights', 'kadam_d': r'\our{}', 'ours_ng': r'\our{}-N'}
 ABLNAME = {'kadam_d': r'\our{} ($\rho={}$0.5)', 'ours_e': 'Moments in edge units',
@@ -96,8 +96,8 @@ def grid_rows(runs, best):
 def block_rows(runs, best):
     """Rows of the minibatch block of tab:gff, with the columns of the exact-gradient block: test NLL and inpainting
     error of w>=0 (the better of the complete grids of Adam on log-weights and with clamping), Adam, Adam+bt,
-    L-BFGS (not applicable: its line search needs exact objective values), VariogramAdam, VariogramAdam-N, in the
-    fixed column formats of tab:gff (results_lib.GFF_FMT). A problem appears once the grid of VariogramAdam is
+    L-BFGS (not applicable: its line search needs exact objective values), Ohm, Ohm-N, in the
+    fixed column formats of tab:gff (results_lib.GFF_FMT). A problem appears once the grid of Ohm is
     complete."""
     rows = []
     last = None
@@ -195,7 +195,7 @@ def macros(runs, best):
                     out[f'MbGain{t}{tag}'] = mnum(bb['test'] - b[m]['test'], 3)
                     if bb.get('inpaint_random') and b[m].get('inpaint_random'):
                         out[f'MbInpRel{t}{tag}'] = num(100 * (1 - b[m]['inpaint_random'] / bb['inpaint_random']), 0)
-        # epochs that VariogramAdam (-N) needs to reach the final test NLL of the best baseline
+        # epochs that Ohm (-N) needs to reach the final test NLL of the best baseline
         if base:
             tgt = bb['test']
             out[f'MbEpochsBase{tag}'] = next((q['epoch'] for q in bb['curve'] if q['test'] <= tgt + 1e-4), 2000)
@@ -204,9 +204,9 @@ def macros(runs, best):
                     ep = next((q['epoch'] for q in b[m]['curve'] if q['test'] <= tgt + 1e-4), None)
                     out[f'MbEpochs{t}{tag}'] = ep if ep is not None else 'never'
             # the same in time, with the time per step of the cost table (bench_cost.py: one full-batch step on the
-            # 16 x 16 pixel graph with r = 3): time of VariogramAdam (-N) to the best baseline's final test NLL over the
+            # 16 x 16 pixel graph with r = 3): time of Ohm (-N) to the best baseline's final test NLL over the
             # baseline's own, in percent and as a ratio. The minibatch average that every method adds to a step is left
-            # out, so for VariogramAdam, whose step costs more, the true fraction is lower still
+            # out, so for Ohm, whose step costs more, the true fraction is lower still
             ms = BENCH.get('patch16_r%d' % key[1], {}).get('ms', {})
             bm = next(m for m in M.BASE if b.get(m) is bb)
             for m, t in (('kadam_d', 'Ours'), ('ours_ng', 'OursN')):
@@ -240,12 +240,12 @@ def main():
               f'r=3 {100 * r3["inpaint_random"]:.4f}%')
         if wmax > 1e-3:
             print('  WARNING: the caption of tab:gff says the nonnegative fits put zero weight on these edges')
-    # caption of tab:gff: VariogramAdam-N against the best test NLL of each row of the minibatch block (exact values)
+    # caption of tab:gff: Ohm-N against the best test NLL of each row of the minibatch block (exact values)
     for key in PROBLEMS:
         sel = {m: selected(runs, best, key, m) for m in M.METHODS}
         tests = [r['test'] for r in sel.values() if isinstance(r, dict)]
         if isinstance(sel['ours_ng'], dict) and tests:
-            print('minibatch', key, f"VariogramAdam-N test NLL minus the best of the row: {sel['ours_ng']['test'] - min(tests):.5f}")
+            print('minibatch', key, f"Ohm-N test NLL minus the best of the row: {sel['ours_ng']['test'] - min(tests):.5f}")
 
 
 if __name__ == '__main__':

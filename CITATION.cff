@@ -1,9 +1,9 @@
 cff-version: 1.2.0
 message: If you use this repository, please cite it using the metadata below.
-title: 'VariogramAdam: Stable Adaptive Optimization of Gaussian Graphical Models with Signed Edge Weights'
+title: 'Ohm: Stable Adaptive Optimization of Signed Graph Laplacians'
 type: software
 authors:
-- name: VariogramAdam Contributors
+- name: Ohm Contributors
 license: MIT
 keywords:
 - adaptive optimization
@@ -13,8 +13,8 @@ keywords:
 - signed graphs
 preferred-citation:
   type: conference-paper
-  title: 'VariogramAdam: Stable Adaptive Optimization of Gaussian Graphical Models with Signed Edge Weights'
+  title: 'Ohm: Stable Adaptive Optimization of Signed Graph Laplacians'
   authors:
-  - name: VariogramAdam Contributors
+  - name: Ohm Contributors
   collection-title: International Conference on Machine Learning (ICML)
   year: 2027

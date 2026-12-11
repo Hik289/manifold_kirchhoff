@@ -17,7 +17,7 @@ the method markers left of strip (a) name the rows. The glyph says how the run f
      (experiments/run_teacher.py) is +inf exactly when the Cholesky test of L(w) + P fails, which for positive weights on a
      connected graph can only happen in floating point: these failures are numerical.
 (d) Learned against planted edge weights on the signed Les Miserables model, every edge, for the best step size of
-Adam on log-weights and of VariogramAdam (symlog axes, linear in [-1, 1], limits from the data).
+Adam on log-weights and of Ohm (symlog axes, linear in [-1, 1], limits from the data).
 
 Data: the runs of teacher_grid (eleven step sizes; the baselines with Adam's default eps = 1e-8, as in the
 step-size table of the appendix; the eps = 1e-16 runs, method names ending in _e16, are not shown) and
@@ -172,7 +172,7 @@ def recovery_panel(ax, sweep):
     lo, hi = T.inverted().transform([tlo - pad, thi + pad])
     ax.axvspan(lo, 0, color=NEGSHADE, lw=0, zorder=0)
     ax.plot([lo, hi], [lo, hi], color=style.NAVY, lw=0.6, zorder=2)
-    # log-Adam: hollow triangles; VariogramAdam on top as dots smaller than the triangles, so both stay visible
+    # log-Adam: hollow triangles; Ohm on top as dots smaller than the triangles, so both stay visible
     ws, wf, _ = pts['logadam']
     ax.plot(ws, wf, ls='none', marker=style.MARK['logadam'], ms=3.2, color=COLOR['logadam'], mfc='none', mew=0.6,
             zorder=3)
@@ -244,7 +244,7 @@ def report(sweeps, pts):
         best = {l: max(v[1], FLOOR) for l, v in runs['kadam_d'].items() if v[0]}     # as drawn
         lb = min(best, key=best.get)
         mid = [best[l] for l in best if 0.3 <= l <= 100]
-        print(f'{g:8s} VariogramAdam best {best[lb]:.3g} at eta={lb:g}; for eta in [0.3, 100]: '
+        print(f'{g:8s} Ohm best {best[lb]:.3g} at eta={lb:g}; for eta in [0.3, 100]: '
               f'{min(mid):.3g} to {max(mid):.3g} (factor {max(mid) / min(mid):.1f}); at machine precision for eta in '
               f'{sorted(l for l in best if best[l] <= FLOOR)}')
         # how Adam on log-weights diverged: objective (and suboptimality) at iteration 1 and after the first step, and

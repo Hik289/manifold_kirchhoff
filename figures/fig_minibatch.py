@@ -3,7 +3,7 @@ with minibatch gradients (4000 patches per step, five steps per epoch, 2000 epoc
 CIFAR-10, SVHN and Fashion-MNIST with graph radius r = 2 and 3 (one column each, (a)-(f)).
 
 Top row: excess test NLL after 2000 epochs (final test NLL minus the lowest final test NLL of all runs on the same
-problem) against the step size; values below 1e-4 are drawn on the dashed line; VariogramAdam-N runs only at its
+problem) against the step size; values below 1e-4 are drawn on the dashed line; Ohm-N runs only at its
 Fisher-scoring step size eta = 2 (star). The strip above each panel marks the failed runs, whose loss became
 non-finite, with the geometry and glyphs of Figure 3 (fig_stepsize.py) and Figure 4 (fig_gff_mb.py): one row per
 method that fails on any of the six problems, top to bottom in legend order, glyphs in the method colours, the method
@@ -125,7 +125,7 @@ def main():
         print('    selected: %s; y-limits %s' % (sel, '[%.3f, %.3f]' % lim if lim else '-'))
         kd = ex.get('kadam_d')
         if kd is not None and kd[1].all():
-            print('    VariogramAdam: never failed; excess %.2g to %.2g' % (kd[2].min(), kd[2].max()))
+            print('    Ohm: never failed; excess %.2g to %.2g' % (kd[2].min(), kd[2].max()))
     nrun = {m: sum(len(runs.get(k, {}).get(m, {})) for k in PROBLEMS) for m in G.METHODS}
     nfail = {m: sum(rr['failed'] for k in PROBLEMS for rr in runs.get(k, {}).get(m, {}).values()) for m in G.METHODS}
     print('failed runs / runs:', {m: '%d/%d' % (nfail[m], nrun[m]) for m in G.METHODS})

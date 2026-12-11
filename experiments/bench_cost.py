@@ -3,7 +3,7 @@
 One step = Cholesky factorization of L(w) + P, the Gaussian-free-field objective <w, R*> - log det(L(w) + P) and its
 gradient by autograd, and the update of the method. The median over steps 6-25 is reported in milliseconds for the
 Les Miserables graph (77 nodes, 254 edges) and the 16 x 16 (radius 3, 3026 edges) and 32 x 32 (radius 2, 5826 edges)
-pixel graphs. VariogramAdam-N ('ours_ng': the natural-gradient step, here with the trust radius 0.5, which does not
+pixel graphs. Ohm-N ('ours_ng': the natural-gradient step, here with the trust radius 0.5, which does not
 change the cost), which factors the m x m metric, is skipped on graphs with more than 4000 edges. The timings of the
 paper are in results/bench_cost.json.
 
@@ -18,7 +18,7 @@ import numpy as np
 import torch
 
 from common import runs_root
-from variogramadam import GraphOps, make_edge_optimizer, pixel_graph
+from ohm import GraphOps, make_edge_optimizer, pixel_graph
 
 torch.set_num_threads(1)
 METHODS = ['adam', 'adam_bt', 'logadam', 'adam_clamp', 'kadam_d', 'ours_ng']

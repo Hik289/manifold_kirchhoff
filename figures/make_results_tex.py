@@ -164,7 +164,7 @@ def main():
         name = TABLE_DS[ds] if ds != last else ''
         last = ds
         rows.append([name, gff_config(p, r)] + gff_cells(recs))
-        # numbers for the text: test NLL of VariogramAdam(-N) against the best Adam-type baseline
+        # numbers for the text: test NLL of Ohm(-N) against the best Adam-type baseline
         vals = {m: row[m]['test'] for m in row if row[m]['test'] is not None and math.isfinite(row[m]['test'])
                 and not row[m]['diverged']}
         best_base = min((vals[m] for m in BASELINES if m in vals), default=float('nan'))
@@ -186,7 +186,7 @@ def main():
     print('\n'.join(rows))
     print('\n'.join(macros))
     for x in gnl:
-        print('test NLL minus best Adam-type baseline (VariogramAdam, -N)', x)
+        print('test NLL minus best Adam-type baseline (Ohm, -N)', x)
     for x in inp:
         print('inpainting, relative reduction against the best Adam-type baseline (%)', x)
     for ds, m, n_added, wmax, tr2, tr3, kkt in nonneg_radius_check(G):
@@ -198,11 +198,11 @@ def main():
                '; KKT not checked (training patches not cached)'))
         if wmax > 1e-3 or (kkt and kkt[0] < 1):
             print('  WARNING: the caption of tab:gff says the nonnegative fits put zero weight on these edges')
-    # caption of tab:gff: VariogramAdam-N against the best test NLL of the row (all columns, exact values)
+    # caption of tab:gff: Ohm-N against the best test NLL of the row (all columns, exact values)
     for key in GFF_ORDER:
         if key in G and 'ours_ng' in G[key] and not G[key]['ours_ng']['diverged']:
             tests = [G[key][m]['test'] for m in G[key] if not G[key][m]['diverged'] and _fin(G[key][m]['test'])]
-            print('exact gradients', key, f"VariogramAdam-N test NLL minus the best of the row: "
+            print('exact gradients', key, f"Ohm-N test NLL minus the best of the row: "
                   f"{G[key]['ours_ng']['test'] - min(tests):.5f}")
 
 

@@ -90,8 +90,8 @@ def main():
         f'gap $<10^{{-14}}$ at most {max(s[2] - s[0] for s in sc)} steps later' + r' \\',
         r'\Cref{prop:main-barbell} & iterations $\propto\kappa$: slopes $2$, $1$, $0$ in $k$ & '
         f'measured slopes ${slope("log"):.2f}$, ${slope("frame"):.2f}$, ${slope("kirchhoff"):.2f}$ for $k=4,\\dots,32$' + r' \\',
-        r'\Cref{thm:main-range} & raw $\ge((1-\varepsilon)r-1)/(2\varepsilon)$, frame $\le\lceil(1+2\varepsilon)\log r/\varepsilon\rceil$ & '
-        + (f'both bounds hold for $r=10,\\dots,10^6$: raw {rg[str(rs[0])]["raw"]} to ${rg[str(rs[-1])]["raw"] / 10 ** math.floor(math.log10(rg[str(rs[-1])]["raw"])):.1f}\\cdot10^{{{math.floor(math.log10(rg[str(rs[-1])]["raw"]))}}}$ steps, frame {rg[str(rs[0])]["frame"]} to {rg[str(rs[-1])]["frame"]}' if raw_ok and frm_ok else 'a bound is violated') + r' \\',
+        r'\Cref{thm:main-range} & raw $\ge((1-\varepsilon)r_w-1)/(2\varepsilon)$, frame $\le\lceil(1+2\varepsilon)\log(r_w)/\varepsilon\rceil$ & '
+        + (f'both bounds hold for $r_w=10,\\dots,10^6$: raw {rg[str(rs[0])]["raw"]} to ${rg[str(rs[-1])]["raw"] / 10 ** math.floor(math.log10(rg[str(rs[-1])]["raw"])):.1f}\\cdot10^{{{math.floor(math.log10(rg[str(rs[-1])]["raw"]))}}}$ steps, frame {rg[str(rs[0])]["frame"]} to {rg[str(rs[-1])]["frame"]}' if raw_ok and frm_ok else 'a bound is violated') + r' \\',
         r'Trust region & fraction of shortened steps of \our{} & '
         f'median {100 * med(0.1):.1f}\\% at $\\eta=0.1$, {100 * med(1.0):.0f}\\% at $\\eta=1$, {100 * med(10.0):.0f}\\% at $\\eta=10$' + r' \\',
     ]

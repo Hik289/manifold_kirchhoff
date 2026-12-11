@@ -3,13 +3,13 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "variogramadam"
+name = "ohm"
 version = "0.1.0"
-description = "Adaptive optimization of Gaussian graphical models with signed edge weights on the Kirchhoff cone"
+description = "Ohm: stable adaptive optimization of signed graph Laplacians on the Kirchhoff cone"
 readme = "README.md"
 requires-python = ">=3.9"
 license = {text = "MIT"}
-authors = [{name = "VariogramAdam Contributors"}]
+authors = [{name = "Ohm Contributors"}]
 dependencies = ["torch>=2.0.0", "numpy>=1.24.0", "scipy>=1.10.0"]
 
 [project.optional-dependencies]

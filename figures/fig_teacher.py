@@ -2,19 +2,19 @@
 full-batch training (2000 iterations) on four planted models, log-log. Each method is shown with its selected run of
 results_lib.load_teacher (lowest final suboptimality over its step sizes; ties at machine precision go to the run
 that reaches it first). Damped Newton and L-BFGS use Armijo backtracking with the Cholesky test of K and a constant
-step; the other six methods, VariogramAdam-N included, use the cosine schedule (the "sched" of the run configs).
+step; the other six methods, Ohm-N included, use the cosine schedule (the "sched" of the run configs).
 
 The point at iteration t is the objective evaluated in iteration t, before its update (run_teacher.py logs every
 iteration up to 10, then every 10th), so all runs start from the same point at iteration 1.
 Machine precision (dashed line, styled as in fig_stepsize.py): suboptimalities below FLOOR = 1e-14 are drawn on the
 line, and so are the values below NOISE = 1e-13 that come after a run's first value below FLOOR. These are rounding
-noise of the objective: after VariogramAdam-N reaches the floor on the IEEE 300-bus model, its suboptimality
+noise of the objective: after Ohm-N reaches the floor on the IEEE 300-bus model, its suboptimality
 scatters between -1.8e-14 and 4.2e-14. A curve that stays at the floor therefore ends on the line where it first
 reaches it, while real rebounds stay visible (Adam + backtracking climbs back to 3.3e-6 in (a)).
 Curves that coincide stay visible:
   - Adam is dashed and drawn above Adam + clamping, as in fig_stepsize.py: the two runs are identical in (a), identical
     up to iteration 1250 in (b) and up to 340 in (c), and within a line width of each other everywhere in (a)-(c);
-  - Adam + backtracking (thin) is drawn above VariogramAdam (thick), which would cover it from iteration ~610 in (d);
+  - Adam + backtracking (thin) is drawn above Ohm (thick), which would cover it from iteration ~610 in (d);
   - Adam on log-weights is drawn above Adam + clamping, which joins it from iteration ~130 in (d).
 Prints the selected runs, the coincidences and the facts of the caption.
 Reads the runs (results/, see runstore.py) through results_lib.load_teacher (runs of teacher_grid, final_teacher, second, scoring)."""

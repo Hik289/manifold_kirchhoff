@@ -18,7 +18,7 @@ Two sources are supported.
   load() rebuilds the record of a run from these files. For a run whose curve is not kept, 'curve' holds its last
   logged point and, on the planted models, before it the first logged point whose objective is within 1e-14 of the
   planted model's (the only points the scripts read from such runs); the record then has curve_complete=False.
-  The edge list of an image-patch run with kept weights is rebuilt from the pixel graph (variogramadam.pixel_graph).
+  The edge list of an image-patch run with kept weights is rebuilt from the pixel graph (ohm.pixel_graph).
   Failed runs carry the flag left_cone, computed from the run file by results_lib.left_cone when the results were
   collected. DATA is the prefix '<results>', so that paths look like '<results>/teacher_grid/runs/<name>.json';
   '<results>/mechanism.json' and '<results>/bench_cost.json' are read from results/ itself.
@@ -142,10 +142,10 @@ def _pixel_edges(patch, radius):
     key = ('edges', patch, radius)
     if key not in _cache:
         try:
-            from variogramadam import pixel_graph
+            from ohm import pixel_graph
         except ImportError:
             sys.path.insert(0, os.path.join(HERE, '..', 'src'))
-            from variogramadam import pixel_graph
+            from ohm import pixel_graph
         _, src, dst = pixel_graph(patch, radius)
         _cache[key] = [[int(i), int(j)] for i, j in zip(src, dst)]
     return _cache[key]

@@ -128,7 +128,7 @@ def make_teacher(ops, teacher, real_w, rng, dtype=torch.float64, device='cpu'):
 
 def problem(graph, teacher, root=None, device='cpu', dtype=torch.float64):
     """(n, src, dst, ops, w_star) of one teacher problem, exactly as run_teacher.py builds it."""
-    from variogramadam import GraphOps
+    from ohm import GraphOps
     rng = np.random.default_rng(SEED)
     n, src, dst, real_w = build_graph(graph, rng, root)
     ops = GraphOps(src, dst, n, device=device)

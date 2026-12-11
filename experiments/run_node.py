@@ -2,7 +2,7 @@
 
 Model: logits = (I + L(w))^{-K} MLP(X), or label propagation (I + L(w))^{-K} Y with --model lp. The MLP (or the scale
 of label propagation) is trained by Adam for every method, and the edge weights w by --method
-(see variogramadam.make_edge_optimizer). The record holds the accuracies on the training, validation and test nodes
+(see ohm.make_edge_optimizer). The record holds the accuracies on the training, validation and test nodes
 during training and the test accuracy at the best validation accuracy. Needs torch_geometric for the datasets
 (experiments/data.py).
 
@@ -18,7 +18,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from common import data_root
-from variogramadam import GraphOps, make_edge_optimizer, OutsideCone
+from ohm import GraphOps, make_edge_optimizer, OutsideCone
 import data as D
 
 p = argparse.ArgumentParser()

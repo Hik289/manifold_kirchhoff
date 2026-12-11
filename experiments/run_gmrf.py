@@ -27,7 +27,7 @@ import numpy as np
 import torch
 
 from common import data_root
-from variogramadam import GraphOps, make_edge_optimizer, OutsideCone, pixel_graph
+from ohm import GraphOps, make_edge_optimizer, OutsideCone, pixel_graph
 
 p = argparse.ArgumentParser()
 p.add_argument('--data', required=True, help='mnist|fmnist|cifar10|svhn')

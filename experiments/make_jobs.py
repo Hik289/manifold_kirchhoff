@@ -1,11 +1,11 @@
 """Write the job lists of the paper's three waves of runs, one line per run: <out.json> <lane> <command>.
 
   teacher    the sixteen teacher problems (CPU, 4091 runs): the step-size grids of the first-order methods on the
-             Gaussian-free-field (kl) and voltage (volt) objectives, VariogramAdam-N, L-BFGS and damped Newton, the
+             Gaussian-free-field (kl) and voltage (volt) objectives, Ohm-N, L-BFGS and damped Newton, the
              Fisher-scoring check, the trust-region controls, the reruns that count the shortened steps, the teachers
              near the stability limit, the teacher ablations, and the runs that store the learned conductances
   gff        Gaussian free fields of image patches with exact gradients (504 runs): 16 x 16 step-size grids, L-BFGS and
-             the image ablations (CPU); 32 x 32 patches and VariogramAdam-N (GPU)
+             the image ablations (CPU); 32 x 32 patches and Ohm-N (GPU)
   minibatch  the same 16 x 16 fields with minibatches of 4000 patches, the ablations on SVHN, and Adam + backtracking
              with Adam's epsilon 1e-16 on SVHN (GPU, 213 runs)
 
@@ -37,7 +37,7 @@ PROBLEMS = [('ieee57', 'real'), ('ieee118', 'real'), ('ieee300', 'pos4'), ('ieee
             ('complete30', 'pos4'), ('complete30', 'sgm4'), ('barbell15', 'pos4'), ('barbell15', 'sgm4')]
 FIRST = ['adam', 'adam_clamp', 'adam_bt', 'logadam', 'kadam_d']
 EPS16 = ['adam_e16', 'adam_clamp_e16', 'adam_bt_e16', 'logadam_e16']        # baselines with Adam's epsilon 1e-16
-ABL = ['ours_e', 'kadam_rho0.25', 'kadam_rho0.9', 'kadam_rho1e9']           # ablations of VariogramAdam
+ABL = ['ours_e', 'kadam_rho0.25', 'kadam_rho0.9', 'kadam_rho1e9']           # ablations of Ohm
 ABL_TEACH = [('lesmis', 'sgm4'), ('karate', 'sgm4'), ('grid20', 'sgm4'), ('ieee300', 'sgm4'), ('knn10', 'pos4'),
              ('lesmis', 'pos4')]
 MARGIN = [('lesmis', 'sgn4'), ('karate', 'sgn4'), ('ieee300', 'sgn4')]       # negative edges at 60% of their limit
@@ -91,7 +91,7 @@ def wave_teacher(J):
             for m in methods:
                 for lr in LRS11:
                     J.teacher('teacher_grid', g, t, task, m, lr)
-        # first wave of final runs on a coarser grid (the tables take the best over both waves) and VariogramAdam-N
+        # first wave of final runs on a coarser grid (the tables take the best over both waves) and Ohm-N
         for task in ('kl', 'volt'):
             for m, lrs in (('adam', [0.01, 0.1]), ('adam_bt', [0.01, 0.1]), ('adam_clamp', [0.01, 0.1]),
                            ('kadam_d', [0.03, 0.1, 0.3]), ('logadam', [0.03, 0.1, 0.3])):
@@ -103,11 +103,11 @@ def wave_teacher(J):
         for lr in (0.1, 1.0, 10.0):
             J.teacher('second', g, t, 'kl', 'lbfgs_bt', lr, sched='const')
         J.teacher('second', g, t, 'kl', 'newton_bt', 1.0, sched='const')
-        # Fisher scoring with the constant step n and rho = 1/3; VariogramAdam-N on the voltage objective
+        # Fisher scoring with the constant step n and rho = 1/3; Ohm-N on the voltage objective
         J.teacher('scoring', g, t, 'kl', 'ours_ng3n', 1.0, sched='const', name=f'{g}_{t}_kl_ours_ng3n')
         for lr in (0.1, 1.0, 10.0):
             J.teacher('scoring', g, t, 'volt', 'ours_ng3', lr)
-        # baselines with the Kirchhoff trust region; VariogramAdam reruns that count the shortened steps
+        # baselines with the Kirchhoff trust region; Ohm reruns that count the shortened steps
         for lr in LRS11:
             for m in ('adam_bt_tr', 'logadam_tr'):
                 J.teacher('control', g, t, 'kl', m, lr)

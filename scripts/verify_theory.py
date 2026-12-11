@@ -246,7 +246,7 @@ for g, w in INST.values():
 out['dikin_ratio'], out['dikin_inK'] = dik, dik_inK
 
 
-# ------------------------------------------------------------------------------- 11 VariogramAdam
+# ------------------------------------------------------------------------------- 11 Ohm
 def vadam(g, grad, w0, eta, T, rho=0.5, b1=0.9, b2=0.999, eps=1e-16):
     """Algorithm 1 with a constant step size; returns the iterates and the trust factors."""
     w, m, v = w0.copy(), np.zeros(g.m), np.zeros(g.m)

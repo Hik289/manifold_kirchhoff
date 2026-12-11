@@ -1,10 +1,10 @@
 """Figure 4 (main text, fig:gff): Gaussian free fields of 16x16 image patches (r = 3) trained with minibatch gradients
 (4000 patches per step, five steps per epoch, 2000 epochs, cosine schedule).
 
-(a) Median edge weight w_e of the fit of VariogramAdam-N on SVHN (its Fisher-scoring step size eta = 2), by the offset
+(a) Median edge weight w_e of the fit of Ohm-N on SVHN (its Fisher-scoring step size eta = 2), by the offset
     between the two pixels, with the rounded value printed in each cell. This run reaches the maximum-likelihood (ML)
     fit: its offset medians agree with those of the ML fit mapped in the appendix (fig_gff.py, the exact-gradient
-    VariogramAdam-N run of results_lib.load_gff) to ML_RTOL relative (checked). The minibatch VariogramAdam runs stop
+    Ohm-N run of results_lib.load_gff) to ML_RTOL relative (checked). The minibatch Ohm runs stop
     short of it after 2000 epochs (at the selected eta = 10 the training NLL is 0.099 higher and 6 of the 14 offset
     medians have the other sign), so they are not mapped. Conventions of fig_gff.py: image orientation (dy = yi - yj > 0
     is up, dx > 0 is right, drawn with origin='lower'), colour map RdBu with each sign spanning its own full colour
@@ -12,7 +12,7 @@
     cell holds at most two digits (UNIT = 10 here, and the colour-bar label says so), reference pixel in black.
 (b), (c) Excess test NLL after 2000 epochs: final test NLL minus the lowest final test NLL of all runs on the same
     problem, against the step size, on SVHN and CIFAR-10. Values below FLOOR are drawn on the dashed line.
-    VariogramAdam-N runs only at its Fisher-scoring step size eta = 2 (star).
+    Ohm-N runs only at its Fisher-scoring step size eta = 2 (star).
     The strip above each panel marks the failed runs, whose loss became non-finite, with the geometry and glyphs of
     the strips of Figure 3 (fig_stepsize.py): one row per method that fails in (b) or (c), top to bottom in legend
     order, glyphs in the method colours, the method markers left of strip (b) name the rows, and 'failed' is written
@@ -26,13 +26,13 @@
 (d) Test NLL during training on SVHN, every method at its selected step size (lowest final training NLL; a method
     that failed at every step size is shown at its smallest one, with its failure glyph where it failed).
 (e) Inpainting of the central 8x8 block of the first two test patches by the conditional means of the field learned
-    with w >= 0 and of the field learned by VariogramAdam (selected step sizes), and the truth, with the headers and
+    with w >= 0 and of the field learned by Ohm (selected step sizes), and the truth, with the headers and
     the yellow outline of the block of fig_gff.py; under each prediction, the squared error of the block relative to
     the energy of the true block. The w >= 0 field is the better of Adam + clamping and Adam on log-weights by final
     training NLL (W_POS; on SVHN the two end at the same fit). fig_gff.py also shows the observed patch (block filled
     in yellow); here that column is left out (E_OBSERVED): it repeats the truth outside the outlined block, and
     without it the thumbnails are 0.45 instead of 0.37 in wide and the panel titles keep their distance (a fourth
-    column needs 0.3 in more width, because the header 'VariogramAdam' is 0.62 in long).
+    column needs 0.3 in more width, because the header 'Ohm' is 0.62 in long).
 
 Curves that coincide stay visible, as in fig_stepsize.py and fig_teacher.py: Adam is dashed and drawn above Adam +
 backtracking (wherever Adam stays in K the two runs are identical, to 1e-14), and Adam on log-weights is drawn above
@@ -61,8 +61,8 @@ import runstore as RS
 style.setup()
 
 METHODS = M.METHODS                       # adam, adam_clamp, adam_bt, logadam, kadam_d, ours_ng
-LRS = [0.03, 0.1, 0.3, 1.0, 3.0, 10.0]    # step-size grid of every method except VariogramAdam-N
-NG_LR = 2.0                               # VariogramAdam-N: Fisher-scoring step size
+LRS = [0.03, 0.1, 0.3, 1.0, 3.0, 10.0]    # step-size grid of every method except Ohm-N
+NG_LR = 2.0                               # Ohm-N: Fisher-scoring step size
 EXPECTED = {m: (1 if m == 'ours_ng' else len(LRS)) for m in METHODS}
 DSN = {'cifar10': 'CIFAR-10', 'svhn': 'SVHN', 'fmnist': 'Fashion-MNIST'}
 FLOOR = 1e-4                              # excess test NLL below this is drawn on the dashed floor line
@@ -84,7 +84,7 @@ ROWLAB_DX, ROWLAB_MS = 4.0, 2.7           # method markers naming the strip rows
 FAILED_GAP = 1.5                          # least distance (pt) between the word 'failed' and a glyph of its strip
 NUMFS = 6.5                               # in-plot numbers: cell values, block errors, notes
 MINUS = '−'                               # true minus sign of the cell values (text mode, narrower than math mode)
-MAP = 'ours_ng'                           # the fit mapped in (a): VariogramAdam-N, which reaches the ML fit
+MAP = 'ours_ng'                           # the fit mapped in (a): Ohm-N, which reaches the ML fit
 ML_KEY = ('svhn', 16, 3.0)                # its ML fit in results_lib.load_gff (as fig_gff.py, GFF_DS=svhn)
 ML_RTOL = 1e-3                            # largest relative difference of an offset median from the ML fit
 W_POS = ('adam_clamp', 'logadam')         # (e): the w >= 0 field is the better of these by final training NLL
@@ -122,7 +122,7 @@ def method_kw(m, markers):
 def legend(fig, methods, glyphs=('x',), ncol=4):
     """Figure legend in style.ORDER, Adam dashed, then the failure glyphs that appear in the figure (x left K,
     + diverged), as fig_stepsize.py. ncol = 4: two rows, filled column by column as in fig_teacher.py, so that the
-    columns pair Adam / clamping, backtracking / log-weights, the two VariogramAdams, and the two failure glyphs."""
+    columns pair Adam / clamping, backtracking / log-weights, the two Ohm variants, and the two failure glyphs."""
     hs = style.legend_handles(methods, markers=True)
     for h in hs:
         if h.get_label() == NAME['adam']:
@@ -148,7 +148,7 @@ def pending(runs, key):
 
 
 def n_pending(runs, key):
-    """Number of runs on this problem that are not in yet (six step sizes per method, one for VariogramAdam-N)."""
+    """Number of runs on this problem that are not in yet (six step sizes per method, one for Ohm-N)."""
     rows = runs.get(key, {})
     return sum(max(EXPECTED[m] - len(rows.get(m, {})), 0) for m in METHODS)
 
@@ -518,7 +518,7 @@ def load_json(rec):
 
 def ml_deviation(S):
     """Largest relative difference between the offset medians S (in w_e) and those of the ML fit mapped by fig_gff.py
-    (the exact-gradient VariogramAdam-N run of results_lib.load_gff); also returns that run's record."""
+    (the exact-gradient Ohm-N run of results_lib.load_gff); also returns that run's record."""
     from results_lib import load_gff
     ml = load_gff()[ML_KEY][MAP]
     S_ml, _ = offset_medians(load_json(ml))
@@ -579,7 +579,7 @@ def main():
     gs = fig.add_gridspec(1, len(WIDTHS), width_ratios=WIDTHS, wspace=0.0)
     glyphs = set()
 
-    # (a) median edge weight of the fit of VariogramAdam-N by pixel offset, checked against the ML fit of fig_gff.py
+    # (a) median edge weight of the fit of Ohm-N by pixel offset, checked against the ML fit of fig_gff.py
     ax_a = fig.add_subplot(gs[0, 0])
     rec_a = runs.get(key, {}).get(MAP, {}).get(NG_LR)
     S = cax = None
@@ -610,7 +610,7 @@ def main():
     drawn_d, ylim_d = curve_panel(ax_d, best, key, glyphs=glyphs)
     style.panel_label(ax_d, 'd', 'Training, ' + DSN[key[0]])
 
-    # (e) inpainting of the central block by the w >= 0 field and by VariogramAdam (selected step sizes)
+    # (e) inpainting of the central block by the w >= 0 field and by Ohm (selected step sizes)
     frame = fig.add_subplot(gs[0, 8]); frame.axis('off')
     style.panel_label(frame, 'e', 'Inpainting, ' + DSN[key[0]])
     b = best.get(key, {})
@@ -680,7 +680,7 @@ def main():
     print('\n--- facts')
     R = 3
     if S is not None:
-        print('(a) SVHN r=3 VariogramAdam-N eta=%g: final training NLL %.6f, test NLL %.4f; %d edges, %.1f%% negative; '
+        print('(a) SVHN r=3 Ohm-N eta=%g: final training NLL %.6f, test NLL %.4f; %d edges, %.1f%% negative; '
               'unit %g; colour-bar ticks %s' % (rec_a['lr'], rec_a['train'], rec_a['test'], w_a.size,
                                                  100 * (w_a < 0).mean(), unit,
                                                  [t.get_text() for t in cax.get_yticklabels()]))
@@ -699,7 +699,7 @@ def main():
             half = [(dy, dx) for dy in range(0, R + 1) for dx in range(-R, R + 1) if (dy > 0 or dx > 0)
                     and np.isfinite(S[dy + R, dx + R])]
             flips = [(dy, dx) for dy, dx in half if np.sign(S_k[dy + R, dx + R]) != np.sign(S[dy + R, dx + R])]
-            print('    not mapped: VariogramAdam at its selected eta=%g ends %.4f above in training NLL; %d of its %d '
+            print('    not mapped: Ohm at its selected eta=%g ends %.4f above in training NLL; %d of its %d '
                   'offset medians have the other sign: %s' % (kd['lr'], kd['train'] - rec_a['train'], len(flips),
                                                              len(half), flips))
     for kk, (ref, ex) in sweeps.items():
@@ -722,7 +722,7 @@ def main():
         print('    largest excess %.3g (y-limits %s); pending: %s' % (top, ylim, pending(runs, kk)))
         kd_ex = ex.get('kadam_d')
         if kd_ex is not None and kd_ex[1].all():
-            print('    VariogramAdam: excess %.2g to %.2g over the six step sizes; final test NLL spread %.4f' %
+            print('    Ohm: excess %.2g to %.2g over the six step sizes; final test NLL spread %.4f' %
                   (kd_ex[2].min(), kd_ex[2].max(), kd_ex[2].max() - kd_ex[2].min()))
     if drawn_d:
         print('(d) selected step sizes and final test NLL on SVHN r=3:')
@@ -736,12 +736,12 @@ def main():
                 if rr['failed'] else 'final test NLL %.4f' % rr['test'], max(c[1:]) if len(c) > 1 else float('nan')))
         print('    y-limits [%.3f, %.3f]' % ylim_d)
     if errs is not None:
-        print('(e) w>=0 = %s eta=%g (final training NLL %.9f; %s eta=%g: %.9f); VariogramAdam eta=%g' % (
+        print('(e) w>=0 = %s eta=%g (final training NLL %.9f; %s eta=%g: %.9f); Ohm eta=%g' % (
             pos, b[pos]['lr'], b[pos]['train'], *[(m, b[m]['lr'], b[m]['train']) for m in W_POS if m != pos][0],
             b['kadam_d']['lr']))
-        print('    block errors of test patches 1, 2 (w>=0, VariogramAdam), %:',
+        print('    block errors of test patches 1, 2 (w>=0, Ohm), %:',
               [tuple(round(100 * x, 1) for x in e) for e in errs])
-        print('    pooled block error over the test patches: w>=0 %.1f%%, VariogramAdam %.1f%%, VariogramAdam-N %s' %
+        print('    pooled block error over the test patches: w>=0 %.1f%%, Ohm %.1f%%, Ohm-N %s' %
               (100 * b[pos]['inpaint_block'], 100 * b['kadam_d']['inpaint_block'],
                '%.1f%%' % (100 * b['ours_ng']['inpaint_block']) if 'ours_ng' in b and not b['ours_ng']['failed']
                else '-'))

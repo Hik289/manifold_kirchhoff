@@ -1,593 +1,321 @@
-#!/usr/bin/env python3
-"""Figure 1 of the VariogramAdam paper (one step of Algorithm 1), drawn in TikZ with the paper's own fonts (Times
-text, Computer Modern math). Needs pdflatex with the standard packages fix-cm, standalone, times, amsmath, amssymb,
-pifont, xcolor and tikz.
+"""Figure 1 of the paper (label fig:overview): overview of Ohm. Self-contained: it reruns the three toy runs.
 
-    python3 figures/fig_overview.py            # figures/output/fig1_overview.pdf and .png (KIRCH_FIGURES to move)
-    python3 figures/fig_overview.py --readme   # also assets/variogramadam_update.png, the figure of the README
+    python figures/fig_overview.py          # writes figures/output/fig_overview.{pdf,png}
 
-Layout (487.8 pt = the paper's text width, 152 pt tall): five cards for one step of Algorithm 1 (signed edge weights
--> effective resistances -> resistance frame -> Adam in the frame -> spectral trust region), the next-iteration
-loop and one line of guarantees. Every tile, edge width, ellipse and arrow comes from the toy problem of
-figures/overview_toy.py (hexagon plus inscribed triangle, one negative edge, three steps of Algorithm 1);
-check_numbers() there asserts every claim the figure draws, and cross_check_repo() recomputes the numbers with the
-package in src/variogramadam.
-"""
-import argparse
+(a) The Kirchhoff cone of a triangle (a round cone around the diagonal; the orthant w >= 0 is inscribed in it and touches
+    it along the coordinate axes), drawn in an oblique view with the axis stretched for legibility, and the paths of
+    Adam, Adam on log-weights and Ohm (step size 0.3, cosine schedule) toward a planted model with one negative edge,
+    centrally projected onto the slice w1 + w2 + w3 = 3 (the top disk).
+(b) One step of Ohm (Algorithm 1) as three stages.
+(c) Generalized eigenvalues of (L(w_{t+1}), L(w_t)) on the complement of the constants along the same runs: Ohm stays in
+    [1 - rho, 1 + rho]; Adam's fourth step makes the Laplacian indefinite."""
 import os
-import shutil
-import subprocess
-import sys
-import tempfile
-
 import numpy as np
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.abspath(os.path.join(HERE, '..'))
-sys.path.insert(0, HERE)
-import overview_toy as B  # noqa: E402  (toy problem, Algorithm 1, slice geometry, checks)
-
-import matplotlib  # noqa: E402
-
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt  # noqa: E402
-
-OUT_DIR = os.environ.get('KIRCH_FIGURES', os.path.join(HERE, 'output'))
-OUT_PDF = os.path.join(OUT_DIR, 'fig1_overview.pdf')
-OUT_PNG = os.path.join(OUT_DIR, 'fig1_overview.png')
-README_PNG = os.path.join(ROOT, 'assets', 'variogramadam_update.png')
-
-W, H = 487.8, 152.0                       # \textwidth of icml2027 x height (pt)
-
-# ----------------------------------------------------------------------------------------------- palette
-HEX = dict(ink='1F2933', grey='6B7280', lgrey='A3A9B4', rule='D5D9E0',
-           blue='2F6DB5', purple='7652A8', orange='D27A2C', teal='1D8A88', green='2E8B57',
-           red='D1495B', navy='1E3A5F', adam='D9779B')
-
-
-def rgb(h):
-    return np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)]) / 255.0
-
-
-def mix(c1, c2, t):
-    """(1-t) c1 + t c2 for colours given as hex strings or rgb arrays."""
-    a = rgb(c1) if isinstance(c1, str) else c1
-    b = rgb(c2) if isinstance(c2, str) else c2
-    return (1 - t) * a + t * b
-
-
-def hexof(c):
-    c = np.clip(np.round(np.asarray(c) * 255), 0, 255).astype(int)
-    return '%02X%02X%02X' % tuple(c)
-
-
-COLORS = {}
-
-
-def col(c):
-    """Name of a TikZ colour for an rgb array or hex string (defined once in the preamble)."""
-    h = c if isinstance(c, str) else hexof(c)
-    name = 'c' + h
-    COLORS[name] = h
-    return name
-
-
-def shade(val, vmax, hue, neg=HEX['lgrey'], gamma=0.65, lo=0.10, hi=0.90):
-    """Cell colour: |val| / vmax on a white -> hue ramp (white -> grey ramp for negative entries)."""
-    t = min(1.0, abs(val) / vmax) ** gamma if vmax > 0 else 0.0
-    return mix('FFFFFF', hue if val >= 0 else neg, lo + (hi - lo) * t)
-
-
-# ----------------------------------------------------------------------------------------------- TikZ writer
-OUT = []
-
-
-def Y(y):
-    """Layout coordinates have y downwards from the top edge; TikZ has y upwards."""
-    return H - y
-
-
-def emit(s):
-    OUT.append(s)
-
-
-def fs(size, lead=None, sf=False, bf=False, it=False):
-    f = r'\fontsize{%.2f}{%.2f}\selectfont' % (size, lead or size * 1.2)
-    if sf:
-        f += r'\sffamily'
-    if bf:
-        f += r'\bfseries'
-    if it:
-        f += r'\itshape'
-    return f
-
-
-def text(x, y, s, size, color='ink', anchor='base', sf=False, bf=False, it=False, extra=''):
-    c = color if color in COLORS else col(HEX.get(color, color))
-    emit(r'\node[inner sep=0pt, anchor=%s, text=%s, font=%s%s] at (%.2f,%.2f) {%s};'
-         % (anchor, c, fs(size, sf=sf, bf=bf, it=it), extra, x, Y(y), s))
-
-
-def rbox(x0, y0, x1, y1, r, fill=None, draw=None, lw=0.6, dash=None, opacity=None):
-    opts = ['rounded corners=%.2fpt' % r, 'line width=%.2fpt' % lw]
-    opts.append('fill=%s' % col(fill) if fill is not None else '')
-    opts.append('draw=%s' % col(draw) if draw is not None else '')
-    if dash:
-        opts.append('dash pattern=%s' % dash)
-    if opacity is not None:
-        opts.append('fill opacity=%.2f' % opacity)
-    opts = ', '.join(o for o in opts if o)
-    emit(r'\path[%s] (%.2f,%.2f) rectangle (%.2f,%.2f);' % (opts, x0, Y(y0), x1, Y(y1)))
-
-
-def line(pts, color, lw, dash=None, arrow=None, cap='round', join='round', extra=''):
-    opts = ['draw=%s' % col(color), 'line width=%.2fpt' % lw, 'line cap=%s' % cap, 'line join=%s' % join]
-    if dash:
-        opts.append('dash pattern=%s' % dash)
-    if arrow:
-        opts.append(arrow)
-    if extra:
-        opts.append(extra)
-    emit(r'\draw[%s] %s;' % (', '.join(opts), ' -- '.join('(%.2f,%.2f)' % (x, Y(y)) for x, y in pts)))
-
-
-def arrow_tip(length=3.4, width=3.0, color=None):
-    return '-{Stealth[length=%.2fpt, width=%.2fpt%s]}' % (length, width, '' if color is None else ', fill=' + col(color))
-
-
-def poly(pts, fill=None, draw=None, lw=0.5, dash=None, closed=True, extra=''):
-    opts = ['line width=%.2fpt' % lw, 'line join=round']
-    if fill is not None:
-        opts.append('fill=%s' % col(fill))
-    if draw is not None:
-        opts.append('draw=%s' % col(draw))
-    if dash:
-        opts.append('dash pattern=%s' % dash)
-    if extra:
-        opts.append(extra)
-    path = ' -- '.join('(%.2f,%.2f)' % (x, Y(y)) for x, y in pts) + (' -- cycle' if closed else '')
-    emit(r'\path[%s] %s;' % (', '.join(opts), path))
-
-
-def circle(x, y, r, fill=None, draw=None, lw=0.6):
-    opts = ['line width=%.2fpt' % lw]
-    if fill is not None:
-        opts.append('fill=%s' % col(fill))
-    if draw is not None:
-        opts.append('draw=%s' % col(draw))
-    emit(r'\path[%s] (%.2f,%.2f) circle (%.2fpt);' % (', '.join(opts), x, Y(y), r))
-
-
-# ----------------------------------------------------------------------------------------------- glyphs
-CELL_W, CELL_H = 7.0, 4.55                 # one entry of an m-vector
-MAT_C = 5.45                               # one entry of an n x n matrix
-
-
-def vector(x, y, vals, hue, signed=True, mark=None, vmax=None):
-    """Column vector with top-left corner (x, y); returns its bottom y."""
-    vmax = vmax or max(abs(v) for v in vals)
-    n = len(vals)
-    h = n * CELL_H
-    edge = mix(hue, '000000', 0.10)
-    emit(r'\begin{scope}')
-    emit(r'\clip[rounded corners=1.1pt] (%.2f,%.2f) rectangle (%.2f,%.2f);' % (x, Y(y), x + CELL_W, Y(y + h)))
-    for i, v in enumerate(vals):
-        c = shade(v, vmax, hue) if signed or v >= 0 else shade(abs(v), vmax, hue)
-        emit(r'\fill[%s] (%.2f,%.2f) rectangle (%.2f,%.2f);'
-             % (col(c), x, Y(y + i * CELL_H), x + CELL_W, Y(y + (i + 1) * CELL_H)))
-    for i in range(1, n):
-        line([(x, y + i * CELL_H), (x + CELL_W, y + i * CELL_H)], 'FFFFFF', 0.35, cap='butt')
-    emit(r'\end{scope}')
-    rbox(x, y, x + CELL_W, y + h, 1.1, draw=edge, lw=0.55)
-    if mark is not None:
-        rbox(x - 0.25, y + mark * CELL_H - 0.25, x + CELL_W + 0.25, y + (mark + 1) * CELL_H + 0.25, 0.6,
-             draw=HEX['red'], lw=0.75)
-    return y + h
-
-
-def matrix(x, y, A, pos_hue, neg_hue, gamma=0.65):
-    n = A.shape[0]
-    vmax = np.abs(A).max()
-    s = n * MAT_C
-    emit(r'\begin{scope}')
-    emit(r'\clip[rounded corners=1.2pt] (%.2f,%.2f) rectangle (%.2f,%.2f);' % (x, Y(y), x + s, Y(y + s)))
-    for i in range(n):
-        for j in range(n):
-            v = A[i, j]
-            c = shade(v, vmax, pos_hue, neg=neg_hue, gamma=gamma)
-            emit(r'\fill[%s] (%.2f,%.2f) rectangle (%.2f,%.2f);'
-                 % (col(c), x + j * MAT_C, Y(y + i * MAT_C), x + (j + 1) * MAT_C, Y(y + (i + 1) * MAT_C)))
-    for k in range(1, n):
-        line([(x + k * MAT_C, y), (x + k * MAT_C, y + s)], 'FFFFFF', 0.35, cap='butt')
-        line([(x, y + k * MAT_C), (x + s, y + k * MAT_C)], 'FFFFFF', 0.35, cap='butt')
-    emit(r'\end{scope}')
-    rbox(x, y, x + s, y + s, 1.2, draw=mix(pos_hue, '000000', 0.10), lw=0.55)
-    return y + s
-
-
-# ----------------------------------------------------------------------------------------------- layout
-GAP = 8.0
-WIDTHS = [88.0, 98.0, 76.0, 91.0]
-WIDTHS.append(W - 2 * 1.0 - 4 * GAP - sum(WIDTHS))
-CARD_TOP, CARD_H = 1.2, 113.4
-HUES = ['blue', 'purple', 'orange', 'teal', 'green']
-TITLES = ['Signed edge weights', 'Effective resistances', 'Resistance frame', 'Adam in the frame',
-          'Spectral trust region']
-SUBS = [r'in the Kirchhoff cone $\mathcal{K}$', 'one Cholesky factorization', 'frame gradient',
-        'moments in frame units', r'a Dikin ellipsoid inside $\mathcal{K}$']
-LAB_Y = 32.4                               # baseline of glyph labels (from the card top)
-GLYPH_Y = 35.8                             # top of the vectors
-DIM_Y = 83.0                               # baseline of the size labels
-BOX_Y0, BOX_Y1 = 86.6, 110.2               # formula box
-FS_TITLE, FS_SUB, FS_LAB, FS_DIM, FS_EQ = 8.2, 6.7, 7.3, 6.3, 7.0
-
-
-def card_x():
-    xs, x = [], 1.0
-    for w in WIDTHS:
-        xs.append(x)
-        x += w + GAP
-    return xs
-
-
-def card(i, x):
-    w, hue = WIDTHS[i], HEX[HUES[i]]
-    y0, y1 = CARD_TOP, CARD_TOP + CARD_H
-    rbox(x, y0, x + w, y1, 5.0, fill=mix('FFFFFF', hue, 0.055), draw=mix('FFFFFF', hue, 0.85), lw=0.8)
-    # stage number and title, then the subtitle
-    text(x + 4.6, y0 + 11.6, r'\ding{%d}' % (182 + i), FS_TITLE + 0.3, color=hue, anchor='base west')
-    text(x + 14.0, y0 + 11.6, TITLES[i], FS_TITLE, color=hexof(mix(hue, '000000', 0.15)), anchor='base west',
-         bf=True)
-    text(x + 14.0, y0 + 20.3, SUBS[i], FS_SUB, color='grey', anchor='base west')
-    # formula box
-    rbox(x + 4.0, y0 + BOX_Y0, x + w - 4.0, y0 + BOX_Y1, 3.0, fill='FFFFFF', draw=mix('FFFFFF', hue, 0.45), lw=0.5)
-
-
-def formula(x, i, l1, l2):
-    w = WIDTHS[i]
-    cxm = x + w / 2
-    text(cxm, CARD_TOP + BOX_Y0 + 9.3, l1, FS_EQ, sf=False)
-    text(cxm, CARD_TOP + BOX_Y0 + 19.3, l2, FS_EQ, sf=False)
-
-
-def lab(x, s, color='ink', y=None):
-    text(x, CARD_TOP + (y or LAB_Y), s, FS_LAB, color=color, sf=False)
-
-
-def dim(x, s):
-    text(x, CARD_TOP + DIM_Y, s, FS_DIM, color='grey', sf=False)
-
-
-def between(x0, x1, y, sym, size=8.5):
-    text((x0 + x1) / 2, y, sym, size, color='grey', anchor='center', sf=False)
-
-
-def hand_arrow(x0, x1, y, color, lw=0.8, label=None, label_color=None):
-    line([(x0, y), (x1, y)], color, lw, arrow=arrow_tip(3.0, 2.8, color), cap='butt')
-    if label:
-        text((x0 + x1) / 2, y - 2.2, label, 6.4, color=label_color or color, anchor='base', sf=False)
-
-
-# ----------------------------------------------------------------------------------------------- the cards
-def draw_card1(x, D):
-    S = D['S']
-    w = S['w']
-    hue = HEX['blue']
-    # graph: hexagon 0..5 (node k at angle 90 - 60 k degrees) plus the triangle (0,2),(2,4),(4,0)
-    cx, cy, r = x + 22.5, CARD_TOP + GLYPH_Y + 20.7, 16.0
-    P = [(cx + r * np.cos(np.deg2rad(90 - 60 * k)), cy - r * np.sin(np.deg2rad(90 - 60 * k))) for k in range(6)]
-    wpos = np.abs(w[np.arange(B.M) != B.NEG]).max()
-    for k, (a, b) in enumerate(B.EDGES):
-        if k == B.NEG:
-            continue
-        line([P[a], P[b]], mix('FFFFFF', hue, 0.95), 0.55 + 1.55 * w[k] / wpos, cap='round')
-    a, b = B.EDGES[B.NEG]
-    line([P[a], P[b]], HEX['red'], 1.0, dash='on 1.9pt off 1.3pt', cap='butt')
-    for (px, py) in P:
-        circle(px, py, 2.55, fill='FFFFFF', draw=HEX['ink'], lw=0.6)
-    mx = (P[a][0] + P[b][0]) / 2
-    text(mx + 3.2, (P[a][1] + P[b][1]) / 2, r'$e$', 7.3, color='red', anchor='west', sf=False)
-    lab(cx, r'$w_t\in\mathcal{K}$')
-    # Laplacian
-    mxl = x + 50.4
-    Lm = B.lap(w)
-    yb = matrix(mxl, CARD_TOP + GLYPH_Y + 3.9, Lm, hue, HEX['lgrey'])   # grey = negative entries, as in every card
-    lab(mxl + 3 * MAT_C, r'$L_t=L(w_t)$')
-    dim(mxl + 3 * MAT_C, r'$n\times n$')
-    formula(x, 0, r'$L(w)=\sum_e w_e\,b_eb_e^{\top}$', r'$\mathcal{K}:\ L(w)\succ0$ on $\mathcal{U}^{\perp}$')
-
-
-def draw_card2(x, D):
-    S = D['S']
-    hue = HEX['purple']
-    mx0 = x + 11.0
-    Lp = S['Lp']
-    matrix(mx0, CARD_TOP + GLYPH_Y + 3.9, Lp, hue, HEX['lgrey'])
-    lab(mx0 + 3 * MAT_C, r'$L_t^{+}$')
-    dim(mx0 + 3 * MAT_C, r'$n\times n$')
-    vx = x + 67.5
-    hand_arrow(mx0 + 6 * MAT_C + 3.0, vx - 3.2, CARD_TOP + GLYPH_Y + 20.6, hue)
-    vector(vx, CARD_TOP + GLYPH_Y, S['R'], hue, mark=B.NEG)
-    lab(vx + CELL_W / 2, r'$R_t$')
-    dim(vx + CELL_W / 2, r'$m$')
-    text(vx + CELL_W + 2.0, CARD_TOP + GLYPH_Y + (B.NEG + 0.5) * CELL_H, r'$e$', 7.0, color='red',
-         anchor='west', sf=False)
-    formula(x, 1, r'$L_t^{+}=(L_t+P_{\mathcal{U}})^{-1}-P_{\mathcal{U}}$', r'$R_{t,e}=b_e^{\top}L_t^{+}b_e$')
-
-
-def draw_card3(x, D):
-    S = D['S']
-    hue = HEX['orange']
-    step = 22.0
-    x0 = x + (WIDTHS[2] - (2 * step + CELL_W)) / 2
-    ys = CARD_TOP + GLYPH_Y
-    vector(x0, ys, S['g'], hue)
-    vector(x0 + step, ys, S['R'], HEX['purple'])
-    vector(x0 + 2 * step, ys, S['gam'], hue)
-    for k, s_ in enumerate([r'$g_t$', r'$R_t$', r'$\gamma_t$']):
-        lab(x0 + k * step + CELL_W / 2, s_)
-        dim(x0 + k * step + CELL_W / 2, r'$m$')
-    mid = ys + 4.5 * CELL_H
-    between(x0 + CELL_W, x0 + step, mid, r'$\div$')
-    between(x0 + step + CELL_W, x0 + 2 * step, mid, r'$=$')
-    formula(x, 2, r'$\gamma_t=g_t/R_t$', r'$g_t=\nabla f(w_t)$')
-
-
-def draw_card4(x, D):
-    S = D['S']
-    hue, gre = HEX['teal'], HEX['green']
-    ys = CARD_TOP + GLYPH_Y
-    x0 = x + 9.0
-    # Adam state m_t, v_t in a light box with the carry-over arrow
-    rbox(x0 - 3.4, ys - 11.5, x0 + 2 * CELL_W + 5.0 + 3.4, ys + 9 * CELL_H + 3.0, 2.6,
-         fill=mix('FFFFFF', hue, 0.10), draw=mix('FFFFFF', hue, 0.40), lw=0.45, dash='on 1.2pt off 0.9pt')
-    vector(x0, ys, S['m'], hue)
-    vector(x0 + CELL_W + 5.0, ys, S['v'], hue, signed=False)
-    lab(x0 + CELL_W / 2, r'$m_t$')
-    lab(x0 + 1.5 * CELL_W + 5.0, r'$v_t$')
-    xu = x0 + 2 * CELL_W + 5.0 + 3.4 + 12.0
-    hand_arrow(x0 + 2 * CELL_W + 5.0 + 3.4 + 1.6, xu - 1.8, ys + 4.5 * CELL_H, hue)
-    vector(xu, ys, S['u'], hue)
-    lab(xu + CELL_W / 2, r'$u_t$')
-    xx = xu + CELL_W + 22.0
-    hand_arrow(xu + CELL_W + 2.0, xx - 2.0, ys + 4.5 * CELL_H, gre, label=r'$\div R_t$', label_color='green')
-    vector(xx, ys, S['x'], gre)
-    lab(xx + CELL_W / 2, r'$x_t$')
-    for xc in (x0 + CELL_W / 2, x0 + 1.5 * CELL_W + 5.0, xu + CELL_W / 2, xx + CELL_W / 2):
-        dim(xc, r'$m$')
-    formula(x, 3, r'$u_t=-\eta_t\hat m_t/(\sqrt{\hat v_t}+\epsilon)$', r'$x_t=u_t/R_t$')
-
-
-# ---- card 5: the genuine slice of K through w_t that contains both steps
-def contour_polys(X, Y_, Z, level, filled):
-    fig = plt.figure()
-    ax = fig.add_subplot(111)
-    if filled:
-        cs = ax.contourf(X, Y_, Z, levels=[level, Z.max() + 1.0])
-    else:
-        cs = ax.contour(X, Y_, Z, levels=[level])
-    out = []
-    paths = cs.get_paths() if hasattr(cs, 'get_paths') else [p_ for c_ in cs.collections for p_ in c_.get_paths()]
-    for path in paths:
-        for poly_ in path.to_polygons(closed_only=False):
-            if len(poly_) > 2:
-                out.append(np.asarray(poly_))
-    plt.close(fig)
-    return out
-
-
-def draw_card5(x, D):
-    S = D['S']
-    hue = HEX['green']
-    SL = B.slice_data(S)
-    rot = B.chart_rotation()
-    pts = {k: rot @ v for k, v in SL['pts'].items()}
-    ev, V = np.linalg.eigh(SL['Hab'])
-    tt = np.linspace(0, 2 * np.pi, 241)
-    ell = rot @ (V @ (np.vstack([np.cos(tt), np.sin(tt)]) * (B.RHO / np.sqrt(ev))[:, None]))
-    Ach = np.c_[SL['a'], SL['b']] @ rot.T
-    gneg = Ach[B.NEG]
-    foot = -S['w'][B.NEG] / (gneg @ gneg) * gneg        # nearest point of the line w_{e-} = 0
-    # panel rectangle (pt); window (chart units): the ellipse, both steps and a strip of {w >= 0} at the left
-    px0, py0 = x + 5.0, CARD_TOP + 24.8
-    pw, ph = WIDTHS[4] - 10.0, 58.6
-    nf = foot / np.linalg.norm(foot)
-    q = np.vstack([np.zeros(2), ell.T, pts['x'], pts['dE'], foot + SLICE_PAD['left'] * nf])
-    lo = q.min(0) - np.array([0.0, SLICE_PAD['bottom']])
-    hi = q.max(0) + np.array([SLICE_PAD['right'], SLICE_PAD['top']])
-    k = min(pw / (hi[0] - lo[0]), ph / (hi[1] - lo[1]))            # pt per chart unit
-    c = 0.5 * (lo + hi)
-    xlim = (c[0] - pw / 2 / k, c[0] + pw / 2 / k)
-    ylim = (c[1] - ph / 2 / k, c[1] + ph / 2 / k)
-    Xg, Yg, lam, Wmin, Warg = B.slice_grid(S, SL, xlim, ylim, rot, res=301)
-    nn = Wmin > 0
-    assert nn.sum() > 50 and (lam[nn] > 0).all()                    # {w > 0} lies inside K
-    assert (Warg[np.abs(Wmin) < 0.03] == B.NEG).all()               # its edge here is w_{e-} = 0 alone
-    assert (lam > 0).any() and (lam < 0).any()
-
-    def T(p):                                                       # chart -> layout pt
-        return (px0 + (p[0] - xlim[0]) * k, py0 + (ylim[1] - p[1]) * k)
-
-    emit(r'\begin{scope}')
-    emit(r'\clip[rounded corners=2.6pt] (%.2f,%.2f) rectangle (%.2f,%.2f);' % (px0, Y(py0), px0 + pw, Y(py0 + ph)))
-    rbox(px0, py0, px0 + pw, py0 + ph, 2.6, fill='FFFFFF')
-    kfill = mix('FFFFFF', HEX['blue'], 0.10)
-    for P_ in contour_polys(Xg, Yg, lam, 0.0, True):
-        poly([T(p) for p in P_], fill=kfill, lw=0.0)
-    grey = []
-    for P_ in contour_polys(Xg, Yg, Wmin, 0.0, True):
-        grey.append(np.array([T(p) for p in P_]))
-        poly(grey[-1], fill=mix('FFFFFF', HEX['grey'], 0.17), lw=0.0)
-    for P_ in contour_polys(Xg, Yg, Wmin, 0.0, False):
-        line([T(p) for p in P_], mix(HEX['grey'], 'FFFFFF', 0.15), 0.6, dash='on 1.8pt off 1.2pt')
-    for P_ in contour_polys(Xg, Yg, lam, 0.0, False):
-        line([T(p) for p in P_], HEX['navy'], 1.0)
-    # Dikin ellipse {||x||_{w_t} <= rho}
-    poly([T(p) for p in ell.T], fill=mix('FFFFFF', hue, 0.16), draw=hue, lw=0.75, dash='on 2.2pt off 1.2pt')
-    # Adam on the raw weights: one straight step that ends outside K
-    o = T(np.zeros(2))
-    dE = T(pts['dE'])
-    line([o, dE], HEX['adam'], 1.1, cap='butt')
-    xs_ = 2.3
-    line([(dE[0] - xs_, dE[1] - xs_), (dE[0] + xs_, dE[1] + xs_)], HEX['red'], 1.15, cap='round')
-    line([(dE[0] - xs_, dE[1] + xs_), (dE[0] + xs_, dE[1] - xs_)], HEX['red'], 1.15, cap='round')
-    # VariogramAdam: capped step (solid arrow on the ellipse) and the rest of the uncapped x_t (dotted)
-    st, xt = T(pts['step']), T(pts['x'])
-    line([st, xt], hue, 0.7, dash='on 0.7pt off 1.1pt')
-    circle(xt[0], xt[1], 1.15, fill='FFFFFF', draw=hue, lw=0.55)
-    line([o, st], hue, 1.25, arrow=arrow_tip(3.4, 3.0, hue), cap='butt')
-    circle(o[0], o[1], 1.45, fill=HEX['ink'])
-    emit(r'\end{scope}')
-    rbox(px0, py0, px0 + pw, py0 + ph, 2.6, draw=mix('FFFFFF', hue, 0.45), lw=0.5)
-    dl = np.array([-gneg[1], gneg[0]])                                # direction of the line w_{e-} = 0
-    F5 = dict(T=T, pts=pts, o=o, st=st, xt=xt, dE=dE, foot=T(foot), px0=px0, py0=py0, pw=pw, ph=ph, k=k, grey=grey,
-              line_angle=np.degrees(np.arctan2(dl[1], dl[0])),
-              xlim=xlim, ylim=ylim, lam=lam, Wmin=Wmin, Xg=Xg, Yg=Yg)
-    formula(x, 4, r'$c_t=\min\bigl(1,\rho/\|x_t\|_{w_t}\bigr)$', r'$w_{t+1}=w_t+c_t\,x_t$')
-    return F5
-
-
-def label_card5(F5, offsets):
-    """Labels of the slice; offsets in pt (points) or in fractions of the panel (regions)."""
-    o, st, xt, dE = F5['o'], F5['st'], F5['xt'], F5['dE']
-    dx, dy = offsets['w_t']
-    text(o[0] + dx, o[1] + dy, r'$w_t$', 7.2, color='ink', anchor='center')
-    dx, dy = offsets['cx']
-    text((o[0] + st[0]) / 2 + dx, (o[1] + st[1]) / 2 + dy, r'$c_tx_t$', 6.8, color='green', anchor='center')
-    dx, dy = offsets['x_t']
-    text(xt[0] + dx, xt[1] + dy, r'$x_t$', 6.8, color='green', anchor='center')
-    dx, dy = offsets['adam']
-    text(dE[0] + dx, dE[1] + dy, 'Adam', 6.6, color='red', anchor='center')
-    # w >= 0: inside the grey corner, along its dashed edge (the edge is the line w_{e-} = 0)
-    g = max(F5['grey'], key=len)
-    cxg, cyg = g.mean(0)
-    ang = F5['line_angle']
-    ang = ang - 180 if ang > 90 else ang + 180 if ang < -90 else ang
-    fx, fy = offsets['nn']
-    emit(r'\node[inner sep=0pt, anchor=center, rotate=%.2f, text=%s, font=%s] at (%.2f,%.2f) {$w\geq0$};'
-         % (ang, col(HEX['grey']), fs(6.4), cxg + fx, Y(cyg + fy)))
-    for key, s_, size, colr in [('K', r'$\mathcal{K}$', 7.8, 'navy'), ('dK', r'$\partial\mathcal{K}$', 7.0, 'navy')]:
-        fx, fy = offsets[key]
-        text(F5['px0'] + fx * F5['pw'], F5['py0'] + fy * F5['ph'], s_, size, color=colr, anchor='center')
-
-
-# ----------------------------------------------------------------------------------------------- frame
-def connectors(xs):
-    y = CARD_TOP + GLYPH_Y + 20.6
-    for i in range(4):
-        x0 = xs[i] + WIDTHS[i] + 1.4
-        x1 = xs[i + 1] - 1.4
-        line([(x0, y), (x1, y)], HEX['ink'], 0.85, arrow=arrow_tip(3.3, 3.0, HEX['ink']), cap='butt')
-
-
-def loop(xs):
-    y = CARD_TOP + CARD_H
-    yl = y + 7.4
-    xa = xs[4] + WIDTHS[4] * 0.5
-    xb = xs[0] + WIDTHS[0] * 0.5
-    c = mix(HEX['grey'], 'FFFFFF', 0.05)
-    emit(r'\draw[draw=%s, line width=0.75pt, rounded corners=3.5pt, %s] (%.2f,%.2f) -- (%.2f,%.2f) -- (%.2f,%.2f) '
-         r'-- (%.2f,%.2f);' % (col(c), arrow_tip(3.1, 2.8, c), xa, Y(y + 0.2), xa, Y(yl), xb, Y(yl), xb, Y(y + 0.9)))
-    xm = (xa + xb) / 2
-    emit(r'\node[fill=white, inner xsep=3pt, inner ysep=1.2pt, text=%s, font=%s] at (%.2f,%.2f) '
-         r'{next iteration: \ $w_t\leftarrow w_{t+1}$};' % (col(HEX['grey']), fs(6.8, it=False), xm, Y(yl)))
-
-
-def guarantees():
-    y0, y1 = 130.4, 150.0
-    gre = HEX['green']
-    rbox(1.0, y0, W - 1.0, y1, 4.0, fill=mix('FFFFFF', gre, 0.07), draw=mix('FFFFFF', gre, 0.55), lw=0.55)
-    items = [r'$w_t\in\mathcal{K}$ for every step size',
-             r'$(1-\rho)L_t\preceq L_{t+1}\preceq(1+\rho)L_t$',
-             r'on forests: Adam on $\log w$',
-             r"stationarity at Adam's rate"]
-    tick = r'{\color{%s}\ding{51}}\,' % col(gre)
-    body = (r'{\color{%s}\bfseries Guarantees}\hspace{12pt}' % col(mix(gre, '000000', 0.15))
-            + r'\hspace{12pt}'.join(tick + s for s in items))
-    emit(r'\node[inner sep=0pt, anchor=center, text=%s, font=%s] at (%.2f,%.2f) {%s};'
-         % (col(HEX['ink']), fs(7.6), W / 2, Y((y0 + y1) / 2 - 0.3), body))
-
-
-# ----------------------------------------------------------------------------------------------- build
-SLICE_ROT = 91.0                           # chart orientation: VariogramAdam's step points up, Adam's up-right
-SLICE_PAD = dict(left=0.38, right=0.22, bottom=0.06, top=0.32)
-LABELS5 = dict(w_t=(0.0, 5.8), cx=(-7.6, 0.0), x_t=(5.0, 0.0), adam=(0.0, -6.0),
-               K=(0.90, 0.84), dK=(0.92, 0.44), nn=(-1.9, -0.9))
-
-
-def build(readme=False, repo_check=True):
-    D = B.compute()
-    B.check_numbers(D, verbose=False)
-    if repo_check:
-        B.cross_check_repo(D)
-    B.SLICE_ROT = SLICE_ROT
-    OUT.clear()
-    xs = card_x()
-    for i, x in enumerate(xs):
-        card(i, x)
-    draw_card1(xs[0], D)
-    draw_card2(xs[1], D)
-    draw_card3(xs[2], D)
-    draw_card4(xs[3], D)
-    F5 = draw_card5(xs[4], D)
-    label_card5(F5, LABELS5)
-    connectors(xs)
-    loop(xs)
-    guarantees()
-    defs = '\n'.join(r'\definecolor{%s}{HTML}{%s}' % (k, v) for k, v in sorted(COLORS.items()))
-    tex = (r'''\RequirePackage{fix-cm}
-\documentclass[border=0pt]{standalone}
-\usepackage{times}
-\usepackage{amsmath,amssymb}
-\usepackage{pifont}
-\usepackage{xcolor}
-\usepackage{tikz}
-\usetikzlibrary{arrows.meta}
-''' + defs + r'''
-\begin{document}
-\begin{tikzpicture}[x=1pt, y=1pt]
-\useasboundingbox (0,0) rectangle (%.2f,%.2f);
-''' % (W, H) + '\n'.join(OUT) + r'''
-\end{tikzpicture}
-\end{document}
-''')
-    if shutil.which('pdflatex') is None:
-        print('fig_overview.py: pdflatex not found, figure skipped')
-        return None
-    os.makedirs(OUT_DIR, exist_ok=True)
-    with tempfile.TemporaryDirectory() as work:
-        with open(os.path.join(work, 'fig1.tex'), 'w') as f:
-            f.write(tex)
-        r = subprocess.run(['pdflatex', '-interaction=nonstopmode', '-halt-on-error', 'fig1.tex'], cwd=work,
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        if r.returncode != 0:
-            print(r.stdout[-3000:])
-            raise SystemExit('pdflatex failed')
-        shutil.copy(os.path.join(work, 'fig1.pdf'), OUT_PDF)
-    print('wrote', OUT_PDF)
-    try:
-        import fitz  # PyMuPDF, only for the PNG copies
-    except ImportError:
-        print('PyMuPDF not installed: no PNG written')
-        return F5
-    page = fitz.open(OUT_PDF)[0]
-    page.get_pixmap(dpi=300, alpha=False).save(OUT_PNG)
-    print('wrote', OUT_PNG)
-    if readme:
-        pad = 6.0                                                   # white margin in pt
-        clip = fitz.Rect(-pad, -pad, page.rect.width + pad, page.rect.height + pad)
-        page.get_pixmap(dpi=420, clip=clip, alpha=False).save(README_PNG)
-        print('wrote', README_PNG)
-    return F5
-
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--readme', action='store_true', help='also write assets/variogramadam_update.png')
-    ap.add_argument('--no-repo', action='store_true', help='skip the cross-check against src/variogramadam')
-    args = ap.parse_args()
-    build(readme=args.readme, repo_check=not args.no_repo)
-
-
-if __name__ == '__main__':
-    main()
+import matplotlib.pyplot as plt
+from matplotlib.patches import FancyBboxPatch, Polygon, Ellipse, Circle, FancyArrowPatch, PathPatch
+from matplotlib.path import Path
+import matplotlib.patheffects as pe
+import style
+from style import COLOR, NAVY, FAILRED, GREY, FULL
+style.setup()
+plt.rcParams.update({'axes.grid': False})
+
+# ------------------------------------------------------------------ the triangle runs (as in fig_theory.py)
+E = [(0, 1), (1, 2), (0, 2)]; n = 3; m = 3
+B = np.zeros((m, n))
+for k, (i, j) in enumerate(E): B[k, i] = 1; B[k, j] = -1
+J = np.ones((n, n)) / n
+lap = lambda w: B.T @ np.diag(w) @ B
+green = lambda w: np.linalg.inv(lap(w) + J) - J
+inside = lambda w: np.linalg.eigvalsh(lap(w) + J)[0] > 1e-12
+Rv = lambda w: np.einsum('ij,jk,ik->i', B, green(w), B)
+Hm = lambda w: (lambda P: P * P)(B @ green(w) @ B.T)
+ws = np.array([2.0, 1.4, -0.65]); Rs = Rv(ws)
+grad = lambda w: Rs - Rv(w)
+RHO = 0.5
+
+
+def run(meth, lr, T=800):
+    w = np.ones(3); path = [w.copy()]; mo = np.zeros(m); v = np.zeros(m); th = np.log(w)
+    for t in range(1, T + 1):
+        g = grad(w); eta = lr * 0.5 * (1 + np.cos(np.pi * (t - 1) / T))
+        if meth == 'adam':
+            mo = .9 * mo + .1 * g; v = .999 * v + .001 * g * g
+            w = w - eta * (mo / (1 - .9 ** t)) / (np.sqrt(v / (1 - .999 ** t)) + 1e-12); path.append(w.copy())
+            if not inside(w): break
+        elif meth == 'logadam':
+            gt = g * w; mo = .9 * mo + .1 * gt; v = .999 * v + .001 * gt * gt
+            th = th - eta * (mo / (1 - .9 ** t)) / (np.sqrt(v / (1 - .999 ** t)) + 1e-12); w = np.exp(th)
+            path.append(w.copy())
+        else:
+            r = Rv(w); gam = g / r; mo = .9 * mo + .1 * gam; v = .999 * v + .001 * gam * gam
+            x = -eta * (mo / (1 - .9 ** t)) / (np.sqrt(v / (1 - .999 ** t)) + 1e-12) / r
+            ln = np.sqrt(x @ Hm(w) @ x); x = x * min(1, RHO / ln); w = w + x; path.append(w.copy())
+    return np.array(path)
+
+
+LR = 0.3
+paths = {mm: run(mm, LR) for mm in ['adam', 'logadam', 'ohm']}
+assert not inside(paths['adam'][-1]) and all(inside(w) for w in paths['adam'][:-1])
+assert all(inside(w) for w in paths['ohm']) and all(inside(w) for w in paths['logadam'])
+Q = np.linalg.qr(np.vstack([np.ones(3), [1, -1, 0], [1, 1, -2]]).T)[0][:, 1:]
+
+
+def releig(w0, w1):
+    Li = np.linalg.inv(np.linalg.cholesky(Q.T @ lap(w0) @ Q))
+    return np.sort(np.linalg.eigvalsh(Li @ (Q.T @ lap(w1) @ Q) @ Li.T))
+
+
+EIG = {mm: np.array([releig(p[t], p[t + 1]) for t in range(len(p) - 1)]) for mm, p in paths.items() if mm != 'logadam'}
+print('Adam leaves K at step %d; eigenvalues of its steps:' % (len(paths['adam']) - 1), EIG['adam'].round(3).tolist())
+print('Ohm: eigenvalues of all %d steps in [%.3f, %.3f]; final error %.1e' % (
+    len(EIG['ohm']), EIG['ohm'].min(), EIG['ohm'].max(), np.linalg.norm(paths['ohm'][-1] - ws)))
+print('log-Adam ends at', paths['logadam'][-1].round(4))
+
+# ------------------------------------------------------------------ colours
+C_OHM, C_ADAM, C_LOG = COLOR['kadam_d'], COLOR['adam'], COLOR['logadam']
+K_EDGE = '#2b4a7a'                     # rim of the cone
+K_CAP = '#eef4fb'                      # the slice disk
+NN_FILL, NN_EDGE = '#d9e0ea', '#8792a3'
+INK = '#1f2430'
+CARD = [('#eef4fb', '#3d6fb0'), ('#eaf6ee', C_OHM), ('#fdf4e6', '#c98a1b')]   # fill, edge of the three stages
+HALO = [pe.withStroke(linewidth=2.2, foreground='white')]
+
+fig = plt.figure(figsize=(FULL, 2.08))
+# panel boxes in figure inches: (left, bottom, width, height)
+W, H = FULL, 2.08
+
+
+def ax_in(l, b, w, h, **kw):
+    return fig.add_axes([l / W, b / H, w / W, h / H], **kw)
+
+
+def title(x, y, letter, text):
+    fig.text(x / W, y / H, r'$\bf{(' + letter + r')}$ ' + text, fontsize=8, ha='left', va='baseline', color=INK)
+
+
+# ================================================================== (a) the Kirchhoff cone
+axA = ax_in(0.02, 0.02, 2.02, 1.86)
+axA.set_xlim(-2.95, 2.95); axA.set_ylim(-0.95, 4.80); axA.set_aspect('equal'); axA.axis('off')
+title(0.04, 1.95, 'a', r'Signed weights live in a cone')
+d = np.ones(3) / np.sqrt(3); e1 = np.array([1, -1, 0]) / np.sqrt(2); e2 = np.array([1, 1, -2]) / np.sqrt(6)
+TH = np.deg2rad(38); KS = 2.25                          # view tilt; stretch of the cone axis (schematic)
+
+
+def scr(p):
+    p = np.atleast_2d(p)
+    return np.stack([p @ e1, KS * (p @ d) * np.cos(TH) - (p @ e2) * np.sin(TH)], 1)
+
+
+Rcap = np.sqrt(6); hcap = np.sqrt(3)
+t = np.linspace(0, 2 * np.pi, 721)
+rim3 = hcap * d[None] + Rcap * (np.cos(t)[:, None] * e1[None] + np.sin(t)[:, None] * e2[None])
+rim = scr(rim3)
+# tangent points of the silhouette from the apex (origin): cross(p, p') = 0 on the rim
+dr = np.gradient(rim, axis=0)
+cr = rim[:, 0] * dr[:, 1] - rim[:, 1] * dr[:, 0]
+idx = np.nonzero(np.sign(cr[:-1]) != np.sign(cr[1:]))[0]
+ta, tb = sorted(t[idx][:2])
+# the front arc of the rim (the part below the silhouette tangency points, sin t > 0 is the front)
+front = (t >= ta) & (t <= tb) if np.mean(np.sin(t[(t >= ta) & (t <= tb)])) > 0 else ~((t >= ta) & (t <= tb))
+arc = rim[front]
+if arc[0, 0] > arc[-1, 0]: arc = arc[::-1]
+# shaded side surface: thin facets between generators, Lambert shading in screen space
+light = np.array([-0.45, 0.35, 0.82]); light /= np.linalg.norm(light)
+tf = t[front]
+for k in range(len(tf) - 1):
+    t0, t1 = tf[k], tf[k + 1]
+    p0 = hcap * d + Rcap * (np.cos(t0) * e1 + np.sin(t0) * e2); p1 = hcap * d + Rcap * (np.cos(t1) * e1 + np.sin(t1) * e2)
+    nrm = np.cross(p0, p1); nrm /= np.linalg.norm(nrm)
+    if nrm @ (np.sin(TH) * d + np.cos(TH) * e2) < 0: nrm = -nrm
+    s = 0.5 + 0.5 * max(0.0, nrm @ light)
+    col = (1 - 0.20 * (1 - s)) * np.array([0.86, 0.91, 0.97])
+    q = scr(np.stack([np.zeros(3), p0, p1]))
+    axA.add_patch(Polygon(q, closed=True, facecolor=col, edgecolor=col, lw=0.3, zorder=1))
+# silhouette lines
+for tt in (ta, tb):
+    p = scr(hcap * d + Rcap * (np.cos(tt) * e1 + np.sin(tt) * e2))[0]
+    axA.plot([0, p[0]], [0, p[1]], color=K_EDGE, lw=0.8, zorder=2, solid_capstyle='round')
+# the slice disk (top of the cone) and its rim
+axA.add_patch(Polygon(rim, closed=True, facecolor=K_CAP, edgecolor='none', zorder=3))
+axA.plot(rim[:, 0], rim[:, 1], color=K_EDGE, lw=0.9, zorder=4)
+# the orthant: triangle on the disk and its edges on the surface (the hidden one dashed)
+V3 = 3 * np.eye(3)
+tri = scr(V3)
+axA.add_patch(Polygon(tri, closed=True, facecolor=NN_FILL, edgecolor=NN_EDGE, lw=0.6, ls=(0, (2.5, 1.6)), zorder=4.5))
+for k in range(3):
+    p = scr(V3[k])[0]
+    if (V3[k] - hcap * d) @ e2 < 0: continue          # the hidden edge (behind the cone) is not drawn
+    axA.plot([0, p[0]], [0, p[1]], color=NN_EDGE, lw=0.6, zorder=2.5)
+axA.plot(0, 0, marker='o', ms=2.2, color=K_EDGE, zorder=5)
+axA.text(0.14, -0.05, r'$0$', fontsize=6.5, color=K_EDGE, ha='left', va='top')
+# paths, centrally projected onto the slice w1 + w2 + w3 = 3
+P = {mm: scr(3 * p / p.sum(1, keepdims=True)) for mm, p in paths.items()}
+axA.plot(P['logadam'][:, 0], P['logadam'][:, 1], color=C_LOG, lw=1.0, zorder=6, solid_capstyle='round')
+axA.plot(*P['logadam'][-1], marker='^', ms=3.6, mfc='white', mec=C_LOG, mew=0.9, zorder=7)
+axA.plot(P['ohm'][:, 0], P['ohm'][:, 1], color=C_OHM, lw=1.3, zorder=6.5, solid_capstyle='round',
+         solid_joinstyle='round')
+axA.plot(P['adam'][:, 0], P['adam'][:, 1], color=C_ADAM, lw=1.2, ls=(0, (2.4, 1.3)), zorder=6.6)
+xa = P['adam'][-1]
+axA.plot(*xa, marker='x', color=FAILRED, ms=4.6, mew=1.25, zorder=8)
+st = scr(3 * ws / ws.sum())[0]
+axA.plot(*st, marker='*', color=NAVY, ms=8, mec='white', mew=0.5, zorder=9)
+axA.plot(*P['ohm'][0], marker='o', ms=2.6, color=INK, zorder=9)
+# labels
+kw = dict(fontsize=7, zorder=10, path_effects=HALO)
+axA.text(st[0] - 0.20, st[1] - 0.04, r'$w_\star$', color=NAVY, ha='right', va='center', **kw)
+axA.text(xa[0] + 0.02, xa[1] - 0.17, 'leaves $\\mathcal{K}$', color=FAILRED, ha='center', va='top', fontsize=6.5,
+         zorder=10, path_effects=HALO)
+axA.text(0.0, 3.55, r'$w\geq0$', color='#5b6577', ha='center', va='center', fontsize=7, zorder=10)
+axA.text(2.55, 3.95, r'$\mathcal{K}$', color=K_EDGE, ha='center', va='center', fontsize=9.5, zorder=10)
+print('screen positions: start', P['ohm'][0].round(2), 'star', st.round(2), 'adam end', xa.round(2),
+      'logadam end', P['logadam'][-1].round(2))
+
+# legend of the three paths: one row at the bottom
+lx, ly = -2.85, -0.70
+for k, (lab_, col, ls_, lw_, wd_) in enumerate([('Adam', C_ADAM, (0, (2.4, 1.3)), 1.2, 1.55),
+                                                ('log-Adam', C_LOG, '-', 1.0, 2.05), (r'Ohm', C_OHM, '-', 1.45, 1.4)]):
+    axA.plot([lx, lx + 0.42], [ly, ly], color=col, lw=lw_, ls=ls_, solid_capstyle='round')
+    axA.text(lx + 0.52, ly, lab_, color=INK, fontsize=6.5, va='center', ha='left')
+    lx += wd_
+# inset: the triangle graph with one negative edge (top right)
+gx, gy, gr = -2.35, 4.35, 0.30
+node = [(gx - gr, gy - 0.55 * gr), (gx + gr, gy - 0.55 * gr), (gx, gy + 0.62 * gr)]
+for (i, j), wv in zip(E, ws):
+    (x0, y0), (x1, y1) = node[i], node[j]
+    if wv < 0: axA.plot([x0, x1], [y0, y1], color=FAILRED, lw=1.0, ls=(0, (2, 1.2)), zorder=11)
+    else: axA.plot([x0, x1], [y0, y1], color=INK, lw=1.0, zorder=11)
+for (x0, y0) in node:
+    axA.add_patch(Circle((x0, y0), 0.075, facecolor='white', edgecolor=INK, lw=0.7, zorder=12))
+
+# ================================================================== (b) one step of Ohm
+title(2.13, 1.95, 'b', r'One step of Ohm')
+axB = ax_in(2.10, 0.02, 3.06, 1.86)
+axB.set_xlim(0, 3.06); axB.set_ylim(0, 1.86); axB.axis('off')
+cw, ch, cy = 0.885, 1.30, 0.44                      # card width, height, bottom
+cx = [0.13, 1.115, 2.10]
+heads = ['Resistances', 'Adam in ohms', 'Trust region']
+for k in range(3):
+    fc, ec = CARD[k]
+    axB.add_patch(FancyBboxPatch((cx[k], cy), cw, ch, boxstyle='round,pad=0,rounding_size=0.07', facecolor=fc,
+                                 edgecolor=ec, lw=0.8, zorder=1))
+    # numbered header
+    axB.add_patch(Circle((cx[k] + 0.11, cy + ch - 0.11), 0.062, facecolor=ec, edgecolor='none', zorder=3))
+    axB.text(cx[k] + 0.11, cy + ch - 0.112, str(k + 1), color='white', fontsize=6, ha='center', va='center',
+             fontweight='bold', zorder=4)
+    axB.text(cx[k] + 0.205, cy + ch - 0.112, heads[k], color=INK, fontsize=6.8, ha='left', va='center',
+             fontweight='bold', zorder=4)
+# arrows between the cards and in/out
+akw = dict(arrowstyle='-|>,head_length=3.2,head_width=1.8', color=INK, lw=0.8, shrinkA=0, shrinkB=0)
+for k in range(2):
+    axB.add_patch(FancyArrowPatch((cx[k] + cw + 0.015, cy + ch / 2), (cx[k + 1] - 0.015, cy + ch / 2), **akw))
+axB.add_patch(FancyArrowPatch((0.0, cy + ch / 2), (cx[0] - 0.012, cy + ch / 2), **akw))
+axB.text(0.0, cy + ch / 2 + 0.06, r'$w_t$', fontsize=6.5, ha='left', va='bottom', color=INK)
+
+# layout inside a card (heights above the card bottom cy): icon centre, two formula lines, a grey note
+IC, F1, F2, NT = 0.80, 0.385, 0.27, 0.045
+# --- card 1: a small graph, one edge e and its effective resistance
+c0 = cx[0]; yb = cy + IC - 0.20
+G = {0: (0.20, 0.27), 1: (0.44, 0.42), 2: (0.68, 0.27), 3: (0.60, 0.05), 4: (0.28, 0.05)}
+GE = [(0, 1), (1, 2), (2, 3), (3, 4), (4, 0), (1, 3), (1, 4)]
+for (i, j) in GE:
+    (x0, y0), (x1, y1) = G[i], G[j]
+    hl = (i, j) == (3, 4)
+    axB.plot([c0 + x0, c0 + x1], [yb + y0, yb + y1], color=CARD[0][1] if hl else '#9aa6b8', lw=1.5 if hl else 0.7,
+             zorder=3, solid_capstyle='round')
+for k_, (x0, y0) in G.items():
+    axB.add_patch(Circle((c0 + x0, yb + y0), 0.032, facecolor='white', edgecolor=INK, lw=0.6, zorder=4))
+axB.text(c0 + 0.44, yb + 0.075, r'$e$', fontsize=6.5, color=CARD[0][1], ha='center', va='bottom', zorder=5)
+# zigzag resistor below the edge, joined to its endpoints
+z0, z1, yz = c0 + 0.28, c0 + 0.60, yb - 0.10
+xs = np.linspace(z0 + 0.06, z1 - 0.06, 9); ys = yz + 0.026 * np.array([0, 1, -1, 1, -1, 1, -1, 1, 0])
+axB.plot(np.r_[z0, xs, z1], np.r_[yz, ys, yz], color=INK, lw=0.65, zorder=4, solid_joinstyle='miter')
+for zz in (z0, z1):
+    axB.plot([zz, zz], [yz, yb + 0.05 - 0.032], color=INK, lw=0.5, ls=(0, (1, 1)), zorder=3)
+axB.text(z1 + 0.04, yz, r'$R_e$', fontsize=6.5, ha='left', va='center', color=INK)
+axB.text(c0 + cw / 2, cy + F1, r'$R_e=b_e^{\top}L(w_t)^{+}b_e$', fontsize=6.4, ha='center', va='center', color=INK)
+axB.text(c0 + cw / 2, cy + F2, r'effective resistances', fontsize=6.0, ha='center', va='center', color=INK)
+axB.text(c0 + cw / 2, cy + NT, 'one Cholesky of $L(w_t)$', fontsize=5.6, ha='center', va='bottom', color=GREY)
+
+# --- card 2: gradient bars, divided by the resistances, then Adam
+c1 = cx[1]; y0b = cy + IC - 0.02
+gb = [0.06, -0.30, 0.18]; rb = [0.20, 0.95, 0.62]
+def bars(x0, vals, col, y0=y0b, wd=0.05, gap=0.022):
+    for k_, v in enumerate(vals):
+        axB.add_patch(plt.Rectangle((x0 + k_ * (wd + gap), y0 if v >= 0 else y0 + v), wd, abs(v), facecolor=col,
+                                    edgecolor='none', zorder=4))
+    axB.plot([x0 - 0.02, x0 + 3 * wd + 2 * gap + 0.02], [y0, y0], color=INK, lw=0.5, zorder=5)
+bars(c1 + 0.09, gb, '#9aa6b8')
+gam = np.array(gb) / np.array(rb); gam = gam / np.abs(gam).max() * 0.17
+bars(c1 + 0.585, gam, C_OHM)
+axB.add_patch(FancyArrowPatch((c1 + 0.315, y0b), (c1 + 0.56, y0b), arrowstyle='-|>,head_length=2.4,head_width=1.4',
+                              color=INK, lw=0.6, zorder=5))
+axB.text(c1 + 0.437, y0b + 0.035, r'$\div R$', fontsize=6.2, ha='center', va='bottom', color=INK)
+axB.text(c1 + 0.18, y0b + 0.21, r'$g_t$', fontsize=6.5, ha='center', va='bottom', color=GREY)
+axB.text(c1 + 0.67, y0b + 0.21, r'$\gamma_t$', fontsize=6.5, ha='center', va='bottom', color=C_OHM)
+axB.text(c1 + cw / 2, cy + F1, r'$u_t=\mathrm{Adam}(\gamma_t)$', fontsize=6.4, ha='center', va='center', color=INK)
+axB.text(c1 + cw / 2, cy + F2, r'$x_t=u_t/R$', fontsize=6.4, ha='center', va='center', color=INK)
+axB.text(c1 + cw / 2, cy + NT, 'unit-free on every edge', fontsize=5.6, ha='center', va='bottom', color=GREY)
+
+# --- card 3: the trust region (a Kirchhoff ball) clips the step
+c2 = cx[2]
+ox, oy = c2 + 0.34, cy + IC - 0.04
+axB.add_patch(Ellipse((ox, oy), 0.44, 0.26, angle=22, facecolor='white', edgecolor=CARD[2][1], lw=0.8, zorder=3))
+tip = np.array([0.40, 0.16]); u = tip / np.linalg.norm(tip)
+a_, b_, ang = 0.22, 0.13, np.deg2rad(22)
+Rm = np.array([[np.cos(ang), np.sin(ang)], [-np.sin(ang), np.cos(ang)]])
+uu = Rm @ u; sb = 1 / np.sqrt((uu[0] / a_) ** 2 + (uu[1] / b_) ** 2)
+axB.plot([ox + sb * u[0], ox + tip[0]], [oy + sb * u[1], oy + tip[1]], color=GREY, lw=0.7, ls=(0, (1.6, 1.2)), zorder=4)
+axB.add_patch(FancyArrowPatch((ox, oy), (ox + sb * u[0], oy + sb * u[1]),
+                              arrowstyle='-|>,head_length=2.6,head_width=1.5', color=CARD[2][1], lw=1.0, zorder=5,
+                              shrinkA=0, shrinkB=0))
+axB.plot(ox, oy, marker='o', ms=2.2, color=INK, zorder=6)
+axB.text(ox - 0.03, oy - 0.03, r'$w_t$', fontsize=6.2, ha='right', va='top', color=INK)
+axB.text(ox + tip[0] + 0.01, oy + tip[1] + 0.005, r'$x_t$', fontsize=6.2, ha='left', va='bottom', color=GREY)
+axB.text(ox - 0.05, oy - 0.20, r'$\|x\|_{w_t}\leq\rho$', fontsize=5.8, ha='center', va='center', color=CARD[2][1])
+axB.text(c2 + cw / 2, cy + F1, r'$w_{t+1}=w_t+c_t\,x_t$', fontsize=6.4, ha='center', va='center', color=INK)
+axB.text(c2 + cw / 2, cy + F2, r'$c_t=\min(1,\rho/\|x_t\|_{w_t})$', fontsize=6.0, ha='center', va='center', color=INK)
+axB.text(c2 + cw / 2, cy + NT, 'one product with $L(w_t)^{+}$', fontsize=5.6, ha='center', va='bottom', color=GREY)
+
+# --- the guarantee below the cards
+gx0, gw = 0.13, 2.855
+axB.add_patch(FancyBboxPatch((gx0, 0.045), gw, 0.27, boxstyle='round,pad=0,rounding_size=0.06', facecolor='#f4f6f9',
+                             edgecolor='#c4cbd6', lw=0.6, zorder=1))
+axB.text(gx0 + gw / 2, 0.18, r'every step size:  $w_{t+1}\in\mathcal{K}$  and  '
+         r'$(1-\rho)\,L(w_t)\preceq L(w_{t+1})\preceq(1+\rho)\,L(w_t)$', fontsize=6.6, ha='center', va='center',
+         color=INK)
+axB.add_patch(FancyArrowPatch((cx[2] + cw / 2, cy - 0.005), (cx[2] + cw / 2, 0.318),
+                              arrowstyle='-|>,head_length=2.4,head_width=1.4', color=INK, lw=0.6, zorder=5))
+
+# ================================================================== (c) eigenvalues of every step
+title(5.27, 1.95, 'c', r'Every step is spectral')
+axC = ax_in(5.55, 0.33, 1.13, 1.50)
+T_SHOW = 14
+ea, eo = EIG['adam'], EIG['ohm'][:T_SHOW]
+axC.axhspan(1 - RHO, 1 + RHO, color='#e8f4ec', zorder=0, lw=0)
+for yv in (1 - RHO, 1 + RHO):
+    axC.axhline(yv, color=C_OHM, lw=0.6, ls=(0, (2.2, 1.4)), zorder=1)
+axC.axhline(0, color=GREY, lw=0.6, zorder=1)
+ts = np.arange(1, T_SHOW + 1)
+axC.fill_between(ts, eo[:, 0], eo[:, 1], color=C_OHM, alpha=0.22, lw=0, zorder=2)
+axC.plot(ts, eo[:, 0], color=C_OHM, lw=1.2, zorder=3); axC.plot(ts, eo[:, 1], color=C_OHM, lw=1.2, zorder=3)
+ta_ = np.arange(1, len(ea) + 1)
+for j in range(2):
+    axC.plot(ta_, ea[:, j], color=C_ADAM, lw=1.0, ls=(0, (2.4, 1.3)), marker='v', ms=2.8, mfc='white', mew=0.7,
+             zorder=4)
+axC.plot(ta_[-1], ea[-1, 0], marker='x', color=FAILRED, ms=4.6, mew=1.25, ls='none', zorder=6)
+axC.set_xlim(0.4, T_SHOW + 0.6); axC.set_ylim(-0.48, 1.62)
+axC.set_xticks([1, 5, 10]); axC.set_yticks([0, 0.5, 1, 1.5]); axC.set_yticklabels(['0', '0.5', '1', '1.5'])
+axC.tick_params(labelsize=6.2, length=2)
+axC.set_xlabel('step $t$', fontsize=6.8, labelpad=1)
+axC.set_ylabel(r'eig. of $L(w_t)^{+}L(w_{t+1})$', fontsize=6.8, labelpad=1.5)
+axC.text(T_SHOW + 0.3, 1 + RHO + 0.04, r'$1+\rho$', fontsize=6, color=C_OHM, ha='right', va='bottom')
+axC.text(T_SHOW + 0.3, 1 - RHO - 0.04, r'$1-\rho$', fontsize=6, color=C_OHM, ha='right', va='top')
+axC.text(ta_[-1] + 0.75, ea[-1, 0] + 0.03, 'indefinite', fontsize=6, color=FAILRED, ha='left', va='center')
+axC.text(10.5, 0.80, 'Ohm', fontsize=6.5, color=C_OHM, ha='center', va='top', fontweight='bold')
+axC.text(6.0, 0.22, 'Adam', fontsize=6.5, color=C_ADAM, ha='center', va='center')
+
+os.makedirs(style.OUT, exist_ok=True)
+out = os.path.join(style.OUT, 'fig_overview')
+fig.savefig(out + '.pdf'); fig.savefig(out + '.png', dpi=300)
+print('saved', out)

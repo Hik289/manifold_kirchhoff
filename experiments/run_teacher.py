@@ -25,7 +25,7 @@ import numpy as np
 import torch
 
 from common import data_root
-from variogramadam import GraphOps, make_edge_optimizer, OutsideCone
+from ohm import GraphOps, make_edge_optimizer, OutsideCone
 from teacher_problems import SEED, build_graph, make_teacher
 
 p = argparse.ArgumentParser()

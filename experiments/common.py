@@ -12,7 +12,7 @@ import sys
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 
 try:
-    import variogramadam  # noqa: F401
+    import ohm  # noqa: F401
 except ImportError:          # not installed: use the source tree
     sys.path.insert(0, os.path.join(REPO, 'src'))
 

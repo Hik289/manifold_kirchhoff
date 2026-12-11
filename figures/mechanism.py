@@ -4,7 +4,7 @@
     (Proposition 4.4: condition numbers k^2/2, k and 1);
 (2) a path with teacher conductances spanning a dynamic range r: steps of raw and of frame sign descent to reach
     relative accuracy eps on every edge (Theorem 4.5);
-(3) the largest change of the Laplacian in one step of VariogramAdam with and without the trust region."""
+(3) the largest change of the Laplacian in one step of Ohm with and without the trust region."""
 import os, sys, json, math
 import numpy as np, networkx as nx
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -77,7 +77,7 @@ def spectral_change(rho_name, lr):
     sys.path.insert(0, os.path.join(HERE, '..', 'experiments'))
     import torch
     import common  # noqa: F401  (makes the package importable from the source tree)
-    from variogramadam import make_edge_optimizer
+    from ohm import make_edge_optimizer
     from teacher_problems import problem
     n, _, _, ops, ws = problem('lesmis', 'sgm4')   # the planted model of run_teacher.py --graph lesmis --teacher sgm4
     Rstar = ops.resistances(ws)

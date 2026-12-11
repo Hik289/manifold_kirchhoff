@@ -20,13 +20,13 @@ NAME = {
     'logadam': 'Adam on log-weights',
     'lbfgs': 'L-BFGS',
     'newton': 'damped Newton',
-    'kadam_s': 'VariogramAdam, full metric',
-    'kadam_d': 'VariogramAdam (ours)',
-    'ours_ng': 'VariogramAdam-N (ours)',
+    'kadam_s': 'Ohm, full metric',
+    'kadam_d': 'Ohm (ours)',
+    'ours_ng': 'Ohm-N (ours)',
 }
 SHORT = {
     'adam': 'Adam', 'adam_clamp': 'Adam+clamp', 'adam_bt': 'Adam+bt', 'logadam': 'log-Adam', 'lbfgs': 'L-BFGS',
-    'newton': 'Newton', 'kadam_s': 'full metric', 'kadam_d': 'VariogramAdam', 'ours_ng': 'VariogramAdam-N',
+    'newton': 'Newton', 'kadam_s': 'full metric', 'kadam_d': 'Ohm', 'ours_ng': 'Ohm-N',
 }
 # colour-vision safe: every pair of method colours stays >= 9.9 apart (CIEDE2000) under simulated deuteranopia,
 # protanopia and tritanopia (Machado et al. matrices)

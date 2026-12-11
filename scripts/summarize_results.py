@@ -7,7 +7,7 @@ and prints their rows as plain-text or Markdown tables:
   gff        image patches (tab:gff): test NLL (nats per pixel) and inpainting error (%), exact and minibatch gradients
   robust     planted models (tab:robust): failed runs and runs below a suboptimality of 1e-6 over the step-size grid
   teacher    planted models (tab:teacher-all): final suboptimality of every method at its best step size
-  ablation   ablations of VariogramAdam (tab:ablation)
+  ablation   ablations of Ohm (tab:ablation)
 
 usage: python scripts/summarize_results.py [--markdown] [--tables DIR] [--only gff robust teacher ablation]
   --markdown   Markdown tables between <<<NAME>>> and <<<end>>> markers (used for the README)
@@ -23,12 +23,12 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..'))
 SUP = str.maketrans('0123456789-', '\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079\u207b')
-GFF_METHODS = ['w \u2265 0', 'Adam', 'Adam + bt', 'L-BFGS', 'VariogramAdam', 'VariogramAdam-N']
-TEACHER_METHODS = ['Adam', 'Adam + clamp', 'Adam + bt', 'log-Adam', 'L-BFGS', 'Newton', 'VariogramAdam',
-                   'VariogramAdam-N']
+GFF_METHODS = ['w \u2265 0', 'Adam', 'Adam + bt', 'L-BFGS', 'Ohm', 'Ohm-N']
+TEACHER_METHODS = ['Adam', 'Adam + clamp', 'Adam + bt', 'log-Adam', 'L-BFGS', 'Newton', 'Ohm',
+                   'Ohm-N']
 DS_LONG = {'F-MNIST': 'Fashion-MNIST'}                     # row labels of the one-column tables of the paper
 MODEL = {'Real line susceptances': 'real', 'Positive planted weights': 'positive', 'Signed planted weights': 'signed'}
-ABLATION_COLS = ['VariogramAdam (\u03c1 = 0.5)', 'moments in edge units', '\u03c1 = 0.25', '\u03c1 = 0.9',
+ABLATION_COLS = ['Ohm (\u03c1 = 0.5)', 'moments in edge units', '\u03c1 = 0.25', '\u03c1 = 0.9',
                  'no trust region']
 
 
@@ -102,7 +102,7 @@ def plain(cell, md):
     s = _replace_cmd(s, 'failval', lambda x: x)
     s = re.sub(r'_\{(\d+)\}', lambda m: m.group(1).translate(SUB), s)
     for a, b in (('\\times', '\u00d7'), ('\\cdot', '\u00b7'), ('\\Kc', 'K'), ('\\ge', '\u2265'),
-                 ('\\textminus', '-'), ('\\our{}', 'VariogramAdam'), ('\\%', '%'), ('--', '\u2013'),
+                 ('\\textminus', '-'), ('\\our{}', 'Ohm'), ('\\%', '%'), ('--', '\u2013'),
                  ("\\'e", '\u00e9'), ('\\ ', ' '), ('{}', ''), ('$', '')):
         s = s.replace(a, b)
     s = s.strip('{}')
@@ -163,8 +163,8 @@ def gff_tables(tables, md):
 def robust_table(tables, md):
     rows = [[plain(c, md) for c in cells] for cells in rows_of(os.path.join(tables, 'teacher_robust_rows.tex'))]
     for r in rows:
-        if r[0] == 'VariogramAdam':
-            r[0] = '**VariogramAdam (ours)**' if md else 'VariogramAdam (ours)'
+        if r[0] == 'Ohm':
+            r[0] = '**Ohm (ours)**' if md else 'Ohm (ours)'
     return {'ROBUST': table(['Method', 'Failed', 'Below 10\u207b\u2076'], rows, md)}    # 176 runs each
 
 
@@ -204,7 +204,7 @@ def main():
               'GFF_INPAINT': 'Image patches: inpainting error (%) on a random half of the pixels',
               'ROBUST': 'Planted models: all runs of the Adam-type methods over eleven step sizes (1e-3 to 100)',
               'TEACHER': 'Planted models: final suboptimality at the best of eleven step sizes',
-              'ABLATION': 'Ablations of VariogramAdam (log10 suboptimality / test NLL; changes from the first column)'}
+              'ABLATION': 'Ablations of Ohm (log10 suboptimality / test NLL; changes from the first column)'}
     for k in a.only:
         out.update(makers[k](tables, a.markdown))
     for name, text in out.items():

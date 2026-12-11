@@ -1,6 +1,6 @@
 """Checks of the package on small graphs (CPU, a few seconds): membership in the Kirchhoff cone for signed weights,
 the derivatives of the barrier phi, the Kirchhoff norm and the spectral guarantee of the trust region, feasibility of
-VariogramAdam for every step size, the reduction to Adam on log-weights on trees, the maximum-likelihood fixed point
+Ohm for every step size, the reduction to Adam on log-weights on trees, the maximum-likelihood fixed point
 of the Gaussian free field, and the minimizer of the teacher objective."""
 import json
 import math
@@ -15,10 +15,10 @@ import torch
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.join(HERE, '..')
 sys.path.insert(0, os.path.join(REPO, 'src'))
-import variogramadam as ka  # noqa: E402
-from variogramadam import (GraphOps, VariogramAdam, VariogramAdamN, effective_resistance, edge_energies,  # noqa: E402
-                           gff_nll, in_cone, kirchhoff_metric, kirchhoff_norm, kirchhoff_potential, laplacian,
-                           make_edge_optimizer, pixel_graph, spectral_range, transfer_currents)
+import ohm as ka  # noqa: E402
+from ohm import (GraphOps, Ohm, OhmN, effective_resistance, edge_energies, gff_nll, in_cone,  # noqa: E402
+                 kirchhoff_metric, kirchhoff_norm, kirchhoff_potential, laplacian, make_edge_optimizer,
+                 pixel_graph, spectral_range, transfer_currents)
 
 torch.set_default_dtype(torch.float64)
 
@@ -206,7 +206,7 @@ def test_trust_region_guarantee_of_a_step(rho):
         w = signed_point(ops, rng).requires_grad_(False)
         for lr in (0.3, 10.0, 100.0):
             wv = w.clone()
-            opt = VariogramAdam(ops, wv, lr=lr, rho=rho)
+            opt = Ohm(ops, wv, lr=lr, rho=rho)
             capped = 0
             for t in range(15):
                 w0 = wv.clone()
@@ -222,13 +222,13 @@ def test_trust_region_guarantee_of_a_step(rho):
 
 
 # -------------------------------------------------------------------------------- feasibility for every step size
-def test_variogramadam_stays_in_the_cone_for_large_step_sizes():
+def test_ohm_stays_in_the_cone_for_large_step_sizes():
     rng = np.random.default_rng(6)
     ops = random_graph(rng, sizes=(8, 6))
     w_init = signed_point(ops, rng, frac=0.95)
     for lr in (0.1, 1.0, 10.0, 100.0):
         w = w_init.clone()
-        opt = VariogramAdam(ops, w, lr=lr)
+        opt = Ohm(ops, w, lr=lr)
         for t in range(60):
             # adversarial gradient: lower every weight (toward the boundary of the cone), plus noise
             g = torch.ones(ops.m) + 0.5 * torch.tensor(rng.normal(size=ops.m))
@@ -250,7 +250,7 @@ def test_variogramadam_stays_in_the_cone_for_large_step_sizes():
 
 # ---------------------------------------------------------------------------------------------- forests: log-Adam
 def test_forest_reduction_to_adam_on_log_weights():
-    """On a tree R_e = 1/w_e: VariogramAdam is Adam on the log-weight gradient w * g with the update w (1 + c u), and
+    """On a tree R_e = 1/w_e: Ohm is Adam on the log-weight gradient w * g with the update w (1 + c u), and
     one step agrees with Adam on log-weights (update w exp(u)) to first order in the step size."""
     rng = np.random.default_rng(7)
     ops = random_tree(rng, 15)
@@ -265,7 +265,7 @@ def test_forest_reduction_to_adam_on_log_weights():
     # exact reduction over many steps (reference: Adam written out for the log-weight gradient)
     lr, rho, b1, b2, eps = 0.3, 0.5, 0.9, 0.999, 1e-16
     w = torch.ones(ops.m)
-    opt = VariogramAdam(ops, w, lr=lr, rho=rho)
+    opt = Ohm(ops, w, lr=lr, rho=rho)
     v_ref = torch.ones(ops.m)
     m_ref, s_ref = torch.zeros(ops.m), torch.zeros(ops.m)
     for t in range(1, 41):
@@ -277,12 +277,12 @@ def test_forest_reduction_to_adam_on_log_weights():
         v_ref = v_ref * (1 + c * u)
         opt.step(grad(w))
         assert torch.allclose(w, v_ref, rtol=1e-10, atol=0)
-    # first order: one step of VariogramAdam against one step of Adam on log-weights (same epsilon)
+    # first order: one step of Ohm against one step of Adam on log-weights (same epsilon)
     for lr in (1e-2, 1e-3):
         w0 = torch.tensor(np.exp(rng.normal(size=ops.m)))
         g = grad(w0)
         wk, wl = w0.clone(), torch.nn.Parameter(w0.clone())
-        VariogramAdam(ops, wk, lr=lr).step(g)
+        Ohm(ops, wk, lr=lr).step(g)
         make_edge_optimizer('logadam_e16', ops, wl, lr).step(g)
         dk, dl = torch.log(wk / w0), torch.log(wl.detach() / w0)
         assert torch.allclose(dl, -lr * torch.sign(g * w0), rtol=1e-12)
@@ -304,9 +304,9 @@ def test_gff_maximum_likelihood_matches_resistances_to_edge_energies():
     ev, U = torch.linalg.eigh(Lp)
     X = (U * ev.clamp_min(0).sqrt()) @ torch.tensor(rng.normal(size=(n, 4000)))
     e_hat = edge_energies(ops, X.T)
-    # Fisher scoring with the trust region: VariogramAdam-N with step size 2 on the NLL per sample
+    # Fisher scoring with the trust region: Ohm-N with step size 2 on the NLL per sample
     w = torch.full((ops.m,), (n - 1) / float(e_hat.sum()))
-    opt = VariogramAdamN(ops, w, lr=2.0)
+    opt = OhmN(ops, w, lr=2.0)
     for t in range(80):
         wv = w.clone().requires_grad_(True)
         g, = torch.autograd.grad(gff_nll(ops, wv, e_hat), wv)
@@ -319,9 +319,9 @@ def test_gff_maximum_likelihood_matches_resistances_to_edge_energies():
     wv = w.clone().requires_grad_(True)
     g, = torch.autograd.grad(gff_nll(ops, wv, e_hat), wv)
     assert torch.allclose(g, 0.5 * (e_hat - R), atol=1e-12)
-    # VariogramAdam approaches the same fixed point
+    # Ohm approaches the same fixed point
     v = torch.full((ops.m,), (n - 1) / float(e_hat.sum()))
-    opt = VariogramAdam(ops, v, lr=0.1)
+    opt = Ohm(ops, v, lr=0.1)
     for t in range(1500):
         opt.lr = 0.1 * 0.5 * (1 + math.cos(math.pi * t / 1500))
         vv = v.clone().requires_grad_(True)
@@ -361,9 +361,9 @@ def test_teacher_problem_of_the_experiments():
     wv = w_star.clone().requires_grad_(True)
     g, = torch.autograd.grad(f(wv), wv)
     assert float(g.abs().max()) < 1e-12
-    # VariogramAdam from equal weights (the protocol of the paper) descends toward the teacher
+    # Ohm from equal weights (the protocol of the paper) descends toward the teacher
     w = torch.full((ops.m,), float(w_star.abs().mean()))
-    opt = VariogramAdam(ops, w, lr=0.3)
+    opt = Ohm(ops, w, lr=0.3)
     gaps = []
     for t in range(300):
         opt.lr = 0.3 * 0.5 * (1 + math.cos(math.pi * t / 300))
@@ -394,15 +394,15 @@ def test_every_method_of_the_paper_takes_a_step():
             g, = torch.autograd.grad(f(w), w)
             opt.step(g)
         assert in_cone(ops, w.detach()) and float(f(w.detach())) < f0, name
-    assert isinstance(make_edge_optimizer('kadam_d', ops, torch.ones(ops.m), 0.1), VariogramAdam)
-    assert isinstance(make_edge_optimizer('ours_ng3', ops, torch.ones(ops.m), 2.0), VariogramAdamN)
+    assert isinstance(make_edge_optimizer('kadam_d', ops, torch.ones(ops.m), 0.1), Ohm)
+    assert isinstance(make_edge_optimizer('ours_ng3', ops, torch.ones(ops.m), 2.0), OhmN)
     with pytest.raises(ValueError):
         make_edge_optimizer('sgd', ops, torch.ones(ops.m), 0.1)
     assert ka.make is make_edge_optimizer
 
 
 def test_run_teacher_script(tmp_path):
-    """Smoke test of the experiment script: five epochs of VariogramAdam on the signed karate-club teacher."""
+    """Smoke test of the experiment script: five epochs of Ohm on the signed karate-club teacher."""
     pytest.importorskip('networkx')
     out = tmp_path / 'karate.json'
     env = dict(os.environ, OMP_NUM_THREADS='1', PYTHONPATH=os.path.join(REPO, 'src'))

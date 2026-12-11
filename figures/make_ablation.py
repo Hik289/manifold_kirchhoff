@@ -1,6 +1,6 @@
 """Ablation table (tab:ablation): frame moments against moments in edge units, the trust radius, no trust region.
 Every variant uses the best of the common step-size grid (10^-3 ... 100, eleven step sizes) by the final training
-objective. The column of VariogramAdam (rho = 0.5) is absolute; every other column is the change from it (planted
+objective. The column of Ohm (rho = 0.5) is absolute; every other column is the change from it (planted
 models: log10 of the final suboptimality; image patches: test NLL), shaded when it is worse or better by at least
 one decade or 0.01 nats (results_lib.change). A variant that fails at every step size shows 'left K' when every one
 of its runs left the cone (results_lib.left_cone), 'failed' otherwise. Row 'SVHN, minibatch': the minibatch grids

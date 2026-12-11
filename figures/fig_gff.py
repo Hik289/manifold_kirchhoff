@@ -1,7 +1,7 @@
 """Figure: Gaussian free field of 16x16 image patches (r = 3) with exact gradients (appendix, fig:gff-full).
 (a) median edge weight w_e of the maximum-likelihood (ML) fit, by pixel offset; (b) test NLL during training, every
 method with its selected step size, L-BFGS and the ML fit; (c) inpainting of the central block by the conditional
-mean of the field learned with w >= 0 and with VariogramAdam, with the relative squared error of each block.
+mean of the field learned with w >= 0 and with Ohm, with the relative squared error of each block.
 GFF_DS=svhn writes figures/output/fig_gff_svhn.{pdf,png}; GFF_DS=cifar10 (default) writes figures/output/fig_gff.{pdf,png}."""
 import os, collections, json
 import numpy as np
@@ -52,10 +52,10 @@ fig = plt.figure(figsize=(FULL, H), dpi=200)      # dpi of the layout computatio
 gs = fig.add_gridspec(1, 5, width_ratios=[1.25, 0.83, 1.98, 0.47, 1.85], wspace=0.0)
 
 # ------------------------------------------------------------------ (a) median edge weight of the ML fit by pixel offset
-# the maximum-likelihood (ML) fit: VariogramAdam-N converges to it. Its training NLL, the lowest of all runs, is constant
+# the maximum-likelihood (ML) fit: Ohm-N converges to it. Its training NLL, the lowest of all runs, is constant
 # to 1e-10 from iteration 220 on (CIFAR-10: 120); on SVHN the three runs of the superseded Fisher-scoring variant
 # (ours_ng, step sizes 1, 2 and 4) take other paths and end at bitwise the same weights. The first-order runs stop short
-# of it after 2000 iterations, with other weights (VariogramAdam on SVHN: 7 of the 14 offset medians have the other sign).
+# of it after 2000 iterations, with other weights (Ohm on SVHN: 7 of the 14 offset medians have the other sign).
 ax_a = ax = fig.add_subplot(gs[0, 0])
 d = load('ours_ng')
 w = np.array(d['w_final']); E = np.array(d['edges']); k = d['patch']
@@ -115,9 +115,9 @@ for m in CURVES:
         failed = True
     else:
         ends.append((te[-1], m))
-# test NLL of the ML fit, the final value of VariogramAdam-N (see (a))
+# test NLL of the ML fit, the final value of Ohm-N (see (a))
 ml = row['ours_ng']['test']
-c_ng = row['ours_ng']['curve']                  # the dotted line ends where VariogramAdam-N's curve meets it
+c_ng = row['ours_ng']['curve']                  # the dotted line ends where Ohm-N's curve meets it
 hit = next((q['epoch'] for q in c_ng if abs(q['test'] - ml) < 1e-3), 2000)
 ax.plot([1, hit], [ml, ml], color=NAVY, lw=0.8, ls=(0, (1, 1.4)), zorder=2)
 ax.annotate('ML fit', xy=(0, ml), xycoords=('axes fraction', 'data'), xytext=(2.5, 1.0), textcoords='offset points',
@@ -244,8 +244,8 @@ print('ink gaps (in): colour bar to (b) y label %.3f, end labels to (c) %.3f, be
                 c_x0 - max(ext(t).x1 for t in ax_b.texts), ', '.join('%.3f' % (b.x0 - a.x1) for a, b in zip(hd, hd[1:])),
                 ext(thumbs[1]).x0 - ext(thumbs[0]).x1))
 print('end-label shifts (pt):', ', '.join('%s %+.1f' % (m, s) for (_, m), s in zip(sorted(ends), shift)))
-print('ML fit (test NLL of VariogramAdam-N): %.6f; its curve meets it at iteration %d' % (ml, hit))
+print('ML fit (test NLL of Ohm-N): %.6f; its curve meets it at iteration %d' % (ml, hit))
 print('(a) medians of the ML fit (unit %g): %s' % (UNIT, ', '.join(
     '(%+d,%+d) %.2f' % (dy, dx, S_raw[dy + R, dx + R]) for dy in range(0, R + 1) for dx in range(-R, R + 1)
     if (dy > 0 or dx > 0) and np.isfinite(S_raw[dy + R, dx + R]))))
-print('block errors (w>=0, VariogramAdam), %:', [tuple(round(100 * e, 2) for e in p) for p in errs])
+print('block errors (w>=0, Ohm), %:', [tuple(round(100 * e, 2) for e in p) for p in errs])

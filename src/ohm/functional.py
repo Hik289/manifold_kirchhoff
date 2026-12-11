@@ -74,7 +74,7 @@ def _complement_basis(ops: GraphOps):
 
 def spectral_range(ops: GraphOps, w0, w1):
     """(lambda_min, lambda_max) of L(w0)^+ L(w1) restricted to the complement U-perp of the component indicators,
-    i.e. the best constants with lambda_min L(w0) <= L(w1) <= lambda_max L(w0). VariogramAdam keeps both in
+    i.e. the best constants with lambda_min L(w0) <= L(w1) <= lambda_max L(w0). Ohm keeps both in
     [1 - rho, 1 + rho] for consecutive iterates."""
     Q = _complement_basis(ops)
     A0 = Q.T @ ops.laplacian(w0.detach().to(ops.dtype)) @ Q

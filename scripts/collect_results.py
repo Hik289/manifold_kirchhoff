@@ -154,7 +154,7 @@ def run_name(path):
 
 def selected_rows(family, sel):
     """one row per problem and method: the run that the paper's loaders select (method names as in the tables:
-    ours_ng is VariogramAdam-N, the baselines' _e16 variants are merged into the baseline)"""
+    ours_ng is Ohm-N, the baselines' _e16 variants are merged into the baseline)"""
     rows = []
     for key in sorted(sel, key=str):
         for meth in sorted(sel[key]):
@@ -185,7 +185,7 @@ def selected_rows(family, sel):
 def collect(family, runs, out, wanted):
     import results_lib as RL
     import runstore as RS
-    from variogramadam import pixel_graph
+    from ohm import pixel_graph
     sel_files, sel = selected_files(family)
     rows, curves, fields, skipped, seen, kept = [], {}, {}, 0, set(), set()
     problems = {}

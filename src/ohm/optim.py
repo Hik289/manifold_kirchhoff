@@ -7,12 +7,12 @@ steps.
 
 Methods of the paper, under the names used by ``make_edge_optimizer``, the experiment scripts and the result files:
 
-    'kadam_d'         VariogramAdam (Algorithm 1): Adam in the resistance frame with the Kirchhoff trust region;
+    'kadam_d'         Ohm (Algorithm 1): Adam in the resistance frame with the Kirchhoff trust region;
                       betas (0.9, 0.999), eps 1e-16, trust radius rho = 0.5.
-    'ours_ng3'        VariogramAdam-N: natural-gradient step -lr H(w)^{-1} g with the trust radius rho = 1/3.
+    'ours_ng3'        Ohm-N: natural-gradient step -lr H(w)^{-1} g with the trust radius rho = 1/3.
     'ours_ng3n'       the same optimizer; run_teacher.py sets its step to n (Fisher scoring of the teacher objective).
     'ours_ng'         the same step with the trust radius 0.5 (used only for the timings of the cost table).
-    'kadam_rho<r>'    ablation: VariogramAdam with the trust radius r (r = 1e9 keeps only the cone test).
+    'kadam_rho<r>'    ablation: Ohm with the trust radius r (r = 1e9 keeps only the cone test).
     'ours_e'          ablation: Adam's moments kept in edge units instead of the resistance frame.
     'adam'            Adam on the raw signed weights; the experiment scripts stop a run when an iterate leaves the cone.
     'adam_bt'         Adam on the raw weights, each step halved (at most 40 times) until it lands in the cone.
@@ -47,7 +47,7 @@ def _cholesky_jitter(G):
 
 class KAdam:
     """Adam in the resistance frame with the Kirchhoff trust region (general form; the paper's method is
-    VariogramAdam below, which is KAdam with diag=True).
+    Ohm below, which is KAdam with diag=True).
 
     With diag=True one step is
 
@@ -59,7 +59,7 @@ class KAdam:
 
     so that (1 - rho) L(w) <= L(w + x) <= (1 + rho) L(w). The frame gradient is computed as R * (g / R^2), the frame
     coordinates of the diagonal natural gradient. On a forest R_e = 1/w_e and the frame gradient is the gradient with
-    respect to log w, so VariogramAdam is Adam on log-weights to first order.
+    respect to log w, so Ohm is Adam on log-weights to first order.
 
     With diag=False the frame gradient is R * H(w)^{-1} g with the full Kirchhoff metric H (factored every `refresh`
     steps); with sym=True Adam's per-edge second moments rescale the frame metric diag(1/R) H diag(1/R). Both are
@@ -147,8 +147,8 @@ class KAdam:
         return {'r': float(min(float(r), self.rho)), 'bt': self.backtracks, 'cap': self.cap_hits}
 
 
-class VariogramAdam(KAdam):
-    """VariogramAdam, the optimizer of the paper (Algorithm 1; ``make_edge_optimizer('kadam_d', ...)``).
+class Ohm(KAdam):
+    """Ohm, the optimizer of the paper (Algorithm 1; ``make_edge_optimizer('kadam_d', ...)``).
 
     Adam on the frame gradient g / R with both moments kept in the resistance frame, the frame step taken back to edge
     units, x = u / R, and the Kirchhoff trust region x <- x * min(1, rho / ||x||_w). Every iterate stays in the
@@ -164,7 +164,7 @@ class VariogramAdam(KAdam):
         rho: trust radius in (0, 1) (the paper uses 0.5).
 
     Example:
-        opt = VariogramAdam(ops, w, lr=0.3)
+        opt = Ohm(ops, w, lr=0.3)
         loss = f(w); g, = torch.autograd.grad(loss, w)
         opt.step(g)
     """
@@ -173,7 +173,7 @@ class VariogramAdam(KAdam):
         super().__init__(ops, w, lr, betas=betas, eps=eps, rho=rho, diag=True)
 
 
-class EdgeVariogramAdam:
+class EdgeOhm:
     """Ablation 'moments in edge units' (``make_edge_optimizer('ours_e', ...)``).
 
     The diagonal natural gradient nu = g / R^2 is averaged in edge units, v_e = EMA((nu_e R_e)^2),
@@ -231,7 +231,7 @@ class EdgeVariogramAdam:
 
 
 class NaturalMomentum:
-    """Natural-gradient step in the Kirchhoff metric with a trust region (general form; see VariogramAdamN).
+    """Natural-gradient step in the Kirchhoff metric with a trust region (general form; see OhmN).
 
         m = beta m + (1 - beta) H(w)^{-1} g;   delta = -lr * m;   delta <- delta / max(1, ||delta||_w / rho_max)
 
@@ -271,8 +271,8 @@ class NaturalMomentum:
         return {'r': float(min(float(r), self.rho_max)), 'bt': self.backtracks}
 
 
-class VariogramAdamN(NaturalMomentum):
-    """VariogramAdam-N, the full-metric variant of the paper (``make_edge_optimizer('ours_ng3', ...)``).
+class OhmN(NaturalMomentum):
+    """Ohm-N, the full-metric variant of the paper (``make_edge_optimizer('ours_ng3', ...)``).
 
     The natural-gradient step x = -lr H(w)^{-1} g in the Kirchhoff metric H = Pi o Pi, shortened to local length at
     most rho = 1/3. For the negative log-likelihood of a Gaussian free field per sample the Hessian is H / 2, so
@@ -292,7 +292,7 @@ class VariogramAdamN(NaturalMomentum):
 
 def kirchhoff_cap(ops, w_old, d, rho):
     """Shorten the step d to local length at most rho in the Kirchhoff metric at w_old (the trust region of
-    VariogramAdam given to two baselines in the control experiment)."""
+    Ohm given to two baselines in the control experiment)."""
     M = ops.green(w_old)
     X = M @ ops.laplacian(d)
     r = float(torch.sqrt(torch.clamp((X * X.T).sum(), min=0)))
@@ -432,8 +432,8 @@ class LBFGSCone:
 
 
 METHODS = {
-    'kadam_d': 'VariogramAdam (ours): Adam in the resistance frame, Kirchhoff trust region rho = 0.5',
-    'ours_ng3': 'VariogramAdam-N (ours): natural-gradient step, Kirchhoff trust region rho = 1/3',
+    'kadam_d': 'Ohm (ours): Adam in the resistance frame, Kirchhoff trust region rho = 0.5',
+    'ours_ng3': 'Ohm-N (ours): natural-gradient step, Kirchhoff trust region rho = 1/3',
     'adam': 'Adam on the raw signed weights (the run fails when an iterate leaves the cone)',
     'adam_bt': 'Adam on the raw weights with backtracking into the cone',
     'adam_clamp': 'Adam on the raw weights with clamping at zero',
@@ -441,11 +441,11 @@ METHODS = {
     'lbfgs_bt': 'L-BFGS with Armijo backtracking and a Cholesky test of the cone',
     'newton_bt': 'damped Newton with Armijo backtracking (lr = scale of the Hessian)',
     'ours_e': 'ablation: Adam moments in edge units',
-    'kadam_rho<r>': 'ablation: VariogramAdam with trust radius r (1e9: cone test only)',
+    'kadam_rho<r>': 'ablation: Ohm with trust radius r (1e9: cone test only)',
     'adam_bt_tr': 'control: Adam with backtracking, steps capped by the Kirchhoff trust region 0.5',
     'logadam_tr': 'control: Adam on log-weights, steps capped by the Kirchhoff trust region 0.5',
-    'ours_ng3n': 'VariogramAdam-N with the constant Fisher-scoring step (set by run_teacher.py)',
-    'ours_ng': 'VariogramAdam-N with trust radius 0.5 (timings of the cost table, experiments/bench_cost.py)',
+    'ours_ng3n': 'Ohm-N with the constant Fisher-scoring step (set by run_teacher.py)',
+    'ours_ng': 'Ohm-N with trust radius 0.5 (timings of the cost table, experiments/bench_cost.py)',
     '<baseline>_e16': "adam, adam_bt, adam_clamp, logadam with Adam's epsilon 1e-16",
 }
 BASELINE_MODES = {'adam': 'free', 'adam_bt': 'backtrack', 'adam_clamp': 'clamp'}
@@ -457,18 +457,18 @@ def make_edge_optimizer(name, ops, w, lr):
     'newton_bt' reads lr as the scale of the Hessian of the objective; 'lbfgs_bt' and 'newton_bt' also need .loss_fn;
     'fixed' returns None (the conductances are not trained)."""
     if name == 'kadam_d':
-        return VariogramAdam(ops, w, lr)
+        return Ohm(ops, w, lr)
     if name.startswith('kadam_rho'):
-        # ablation of VariogramAdam with another trust radius; 1e9 keeps only the test that w stays in the cone
-        return VariogramAdam(ops, w, lr, rho=float(name[9:]))
+        # ablation of Ohm with another trust radius; 1e9 keeps only the test that w stays in the cone
+        return Ohm(ops, w, lr, rho=float(name[9:]))
     if name in ('ours_ng3', 'ours_ng3n'):
         # ours_ng3n: Fisher scoring as analysed, with the constant step set by the experiment script
-        return VariogramAdamN(ops, w, lr)
+        return OhmN(ops, w, lr)
     if name == 'ours_ng':
         # the natural-gradient step with trust radius 0.5, timed for the cost table (the radius does not change the cost)
         return NaturalMomentum(ops, w, lr, beta=0.0)
     if name == 'ours_e':
-        return EdgeVariogramAdam(ops, w, lr)
+        return EdgeOhm(ops, w, lr)
     if name.endswith('_e16') and name[:-4] in ('adam', 'adam_bt', 'adam_clamp', 'logadam'):
         base = name[:-4]
         if base == 'logadam':
@@ -488,7 +488,7 @@ def make_edge_optimizer(name, ops, w, lr):
         return LogAdam(ops, w, lr)
     if name == 'fixed':
         return None
-    raise ValueError(f'unknown method {name!r}; see variogramadam.METHODS')
+    raise ValueError(f'unknown method {name!r}; see ohm.METHODS')
 
 
 make = make_edge_optimizer
