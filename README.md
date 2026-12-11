@@ -21,9 +21,9 @@
 > caps every step with a spectral trust region, so that every iterate is a valid model.
 
 <p align="center">
-  <img src="assets/ohm_overview.png" width="96%" alt="Overview of Ohm: the valid signed weights of a triangle with the paths of Adam, Adam on log-weights and Ohm; one Ohm step in three stages; and the eigenvalues of L(w_t)^+ L(w_{t+1}) over the steps">
+  <img src="assets/ohm_overview.png" width="96%" alt="Overview of Ohm: signed weights learned from image patches; the Kirchhoff cone of a triangle with the paths of Adam, Adam on log-weights and Ohm; and one Ohm step in three stages with its spectral guarantee">
 </p>
-<p align="center"><sub><b>Figure 1.</b> (a) Edge weights of a triangle in the plane w₁ + w₂ + w₃ = 1: the valid weights form the disk 𝒦 and the nonnegative ones the inscribed triangle. Toward a planted model with a negative edge, Adam leaves 𝒦, Adam on log-weights stops at w₃ = 0, and Ohm reaches it. (b) One step of Ohm. (c) Every step of Ohm changes each Laplacian eigenvalue by a factor in [1 − ρ, 1 + ρ], while Adam's third step makes the Laplacian indefinite.</sub></p>
+<p align="center"><sub><b>Figure 1.</b> (a) Signs learned from image patches: a pixel attracts its side neighbours and repels the pixels two steps away. (b) Edge weights of a triangle in the plane w₁ + w₂ + w₃ = 1: the valid weights form the Kirchhoff cone 𝒦 (the disk), which contains the nonnegative weights (the inscribed triangle). Toward a planted model with a negative edge, Adam leaves 𝒦, Adam on log-weights stops at w₃ = 0, and Ohm reaches it inside trust regions that shrink near the boundary. (c) One step of Ohm.</sub></p>
 
 ## 📌 At A Glance
 
@@ -222,7 +222,7 @@ python scripts/summarize_results.py              # the main tables as text (--ma
 
 | In the paper | Script |
 | :-- | :-- |
-| Figure 1 (overview) | `figures/fig_overview.py` (typeset with LaTeX: needs `pdflatex` and the newtx fonts) |
+| Figure 1 (overview) | `figures/fig_overview.py` (TikZ, typeset with `pdflatex`) |
 | Figure 2 (barbells, dynamic range) | `figures/fig_theory.py` (measurements: `figures/mechanism.py`) |
 | Figure 3 (step-size sweeps) | `figures/fig_stepsize.py` |
 | Figure 4 (image patches, minibatches) | `figures/fig_gff_mb.py` |

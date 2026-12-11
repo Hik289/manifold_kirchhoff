@@ -4,7 +4,7 @@
 Markers are measurements (results/mechanism.json, written by mechanism.py) and lines are theory: (a) the iterations
 predicted by the condition numbers of the barbell proposition (label prop:main-barbell), (b) the two bounds of the
 dynamic-range theorem (label thm:main-range). The Kirchhoff cone of a triangle, panel (a) of the earlier version of this
-figure, is now panel (a) of Figure 1 (fig_overview.py)."""
+figure, is now panel (b) of Figure 1 (fig_overview.py)."""
 import os, json, math
 import numpy as np, networkx as nx, matplotlib.pyplot as plt
 import matplotlib.colors as mcolors

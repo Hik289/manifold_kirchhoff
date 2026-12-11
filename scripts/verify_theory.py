@@ -447,13 +447,13 @@ rows = [
      f'ratio ${out["barrier_ratio"]:.6f}$'),
     (r'$|D^3\pot[x,x,x]|\le2(D^2\pot[x,x])^{3/2}$', r'\Cref{thm:c2-self-concordant}', 'A, B, C',
      f'ratio ${out["sc_ratio"]:.6f}$'),
-    (r'$\gnorm{x}{w}=r<1\Rightarrow$ spectrum of $\Lap(w)^+\Lap(w+x)$ in $[1-r,1+r]$', r'\Cref{thm:main-dikin}',
+    (r'$\gnorm{x}{w}=r\in(0,1)\Rightarrow$ spectrum of $\Lap(w)^+\Lap(w+x)$ in $[1-r,1+r]$', r'\Cref{thm:main-dikin}',
      'A, B, C', f'ratio ${out["dikin_ratio"]:.6f}$'),
     (r'every step: spectrum of $\Lap(w_t)^+\Lap(w_{t+1})$ in $[0.5,1.5]$', r'\Cref{thm:main-step}', 'A, C',
      f'$[{out["step_spectrum"]["lo"]:.6f},\\,{out["step_spectrum"]["hi"]:.6f}]$'),
     (r'on a forest, \our{} is Adam on $\log w$ with $w_{t+1}=w_t\circ(1+c_tu_t)$', r'\Cref{prop:main-forest}', 'B',
      sci(out['forest_reduction'])),
-    (r'equivariance under relabelling, reorientation and scaling', r'\Cref{prop:main-forest}', 'A',
+    (r'equivariance under relabelling, reorientation and scaling', r'\Cref{prop:main-equivariance}', 'A',
      sci(max(out['equivariance'].values()))),
     (r'barbell condition numbers $k^2/2$ (log) and $k$ (frame)', r'\Cref{prop:main-barbell}', r'$k=4,8,16$', sci(out['barbell'])),
     (r'maximum likelihood: $\Res(\hat w)=\hat e$', r'\Cref{thm:main-gff}', 'A, C', sci(out['mle'])),
@@ -462,7 +462,7 @@ rows = [
      r'\Cref{prop:main-scoring}', 'A, C',
      f'${max(sc["shortened"])}$ vs.\\ ${min(sc["bound"]):.0f}$; ratio ${sc["quad_ratio"]:.3f}$'),
     (r'$\opnorm{e^{-t\Lap(w)}}\le1$ for all $t$ iff $w\in\Kbar$', r'\Cref{thm:g-stability-iff}', 'A',
-     f'${out["diffusion"]["inside_max"]:.6f}$ in, $>1$ out'),
+     f'${out["diffusion"]["inside_max"]:.6f}$ in $\\Kbar$; ${out["diffusion"]["outside_heat_min"]:.6f}$ outside'),
 ]
 os.makedirs(os.path.join(ROOT, 'figures', 'output'), exist_ok=True)
 with open(os.path.join(ROOT, 'figures', 'output', 'verify_rows.tex'), 'w') as fh:

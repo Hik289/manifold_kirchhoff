@@ -1,0 +1,163 @@
+% Figure 1 of the paper (fig:overview). Compiled by fig_overview.py in a temporary folder, next to the geometry of
+% panel (b) that it writes to fig_overview_data.tex. Fonts: Times text and Computer Modern math, as in the paper (icml2027.sty loads times).
+\documentclass[border=0pt]{standalone}
+\usepackage{times}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,shadows.blur,shapes.geometric}
+\input{fig_overview_data.tex}
+
+% ---------------------------------------------------------------- palette (figure_code/style.py and Figure 4a)
+\definecolor{ohm}{HTML}{0B8A3C}       % Ohm
+\definecolor{adam}{HTML}{C2569A}      % Adam
+\definecolor{loga}{HTML}{2F6FD0}      % Adam on log-weights
+\definecolor{failred}{HTML}{BE232D}   % left the cone
+\definecolor{navy}{HTML}{1F3A68}      % planted model
+\definecolor{ink}{HTML}{1D2330}
+\definecolor{muted}{HTML}{6B7483}
+\definecolor{attract}{HTML}{2166AC}   % RdBu of Figure 4a
+\definecolor{repel}{HTML}{B2182B}
+\definecolor{conefill}{HTML}{DCE7F5}
+\definecolor{coneedge}{HTML}{3A5A8C}
+\definecolor{card}{HTML}{F7F8FA}
+\definecolor{cardedge}{HTML}{DDE2EA}
+\definecolor{sA}{HTML}{3D5A99}\definecolor{sAfill}{HTML}{EEF2FA}   % stage 1
+\definecolor{sB}{HTML}{0B8A3C}\definecolor{sBfill}{HTML}{EBF6EE}   % stage 2
+\definecolor{sC}{HTML}{B8730F}\definecolor{sCfill}{HTML}{FCF4E6}   % stage 3
+
+\tikzset{
+  panel/.style={rounded corners=5pt, fill=card, draw=cardedge, line width=0.5pt},
+  ptitle/.style={anchor=north west, inner sep=0pt, font=\fontsize{8}{9}\selectfont\bfseries, text=ink},
+  note/.style={font=\fontsize{6.5}{7.5}\selectfont, text=muted, inner sep=1pt},
+  lab/.style={font=\fontsize{7}{8}\selectfont, inner sep=1pt},
+  soft/.style={blur shadow={shadow blur steps=6, shadow xshift=0.2pt, shadow yshift=-0.6pt, shadow opacity=16}},
+  stagebox/.style={rounded corners=4pt, line width=0.6pt, minimum width=6.62cm, minimum height=1.14cm, soft},
+  badge/.style={circle, inner sep=0pt, minimum size=0.34cm, font=\fontsize{7}{7}\selectfont\bfseries, text=white},
+  flow/.style={-{Stealth[length=4pt,width=3.6pt]}, line width=0.7pt, color=muted!80},
+}
+
+\begin{document}
+\begin{tikzpicture}[line cap=round, line join=round]
+% ======================================================================== panels
+\def\H{5.62}           % height of the panels (cm)
+\path[panel] (0,0) rectangle (3.86,\H);
+\path[panel] (4.04,0) rectangle (9.86,\H);
+\path[panel] (10.04,0) rectangle (17.14,\H);
+\node[ptitle] at (0.2,\H-0.2) {(a) Signed weights};
+\node[ptitle] at (4.24,\H-0.2) {(b) The Kirchhoff cone};
+\node[ptitle] at (10.24,\H-0.2) {(c) One step of Ohm};
+
+% ======================================================================== (a) signs learned from image patches
+\begin{scope}[shift={(1.93,2.98)}]
+  \def\p{0.6}          % pixel size (cm)
+  % a smooth image patch: 5 x 5 grey levels
+  \foreach \y/\vals in {2/{14,17,22,29,36}, 1/{11,14,19,26,33}, 0/{9,12,16,22,29}, -1/{7,10,13,19,25}, -2/{6,8,11,16,21}} {
+    \foreach \v [count=\i] in \vals {
+      \fill[black!\v] ({(\i-3)*\p-\p/2},{\y*\p-\p/2}) rectangle ++(\p,\p);
+    }
+  }
+  \foreach \k in {-1.5,-0.5,0.5,1.5} {
+    \draw[white, line width=0.7pt] (\k*\p,-2.5*\p) -- (\k*\p,2.5*\p);
+    \draw[white, line width=0.7pt] (-2.5*\p,\k*\p) -- (2.5*\p,\k*\p);
+  }
+  \draw[black!28, line width=0.4pt] (-2.5*\p,-2.5*\p) rectangle (2.5*\p,2.5*\p);
+  % edges of the centre pixel: side neighbours attract, diagonal neighbours and pixels two apart repel
+  \foreach \a in {0,90,180,270} {
+    \draw[repel, line width=0.8pt, dash pattern=on 2.2pt off 1.5pt] (0,0) to[bend left=17] (\a:2*\p);
+  }
+  \foreach \a in {45,135,225,315} {
+    \draw[repel, line width=1.4pt, dash pattern=on 3pt off 1.7pt] (0,0) -- (\a:1.4142*\p);
+  }
+  \foreach \a in {0,90,180,270} {
+    \draw[attract, line width=2pt] (0,0) -- (\a:\p);
+  }
+  % pixel nodes
+  \foreach \x in {-2,...,2} \foreach \y in {-2,...,2} {
+    \filldraw[fill=white, draw=black!50, line width=0.35pt] (\x*\p,\y*\p) circle (1.3pt);
+  }
+  \fill[ink] (0,0) circle (2.2pt);
+\end{scope}
+% legend of (a)
+\begin{scope}[shift={(0.36,0.98)}]
+  \draw[attract, line width=2pt] (0,0.3) -- (0.48,0.3);
+  \node[lab, anchor=west, text=ink] at (0.6,0.3) {attract: positive weight};
+  \draw[repel, line width=1.4pt, dash pattern=on 3pt off 1.7pt] (0,-0.08) -- (0.48,-0.08);
+  \node[lab, anchor=west, text=ink] at (0.6,-0.08) {repel: negative weight};
+\end{scope}
+\node[note, anchor=south] at (1.93,0.14) {signs learned from image patches};
+
+% ======================================================================== (b) the Kirchhoff cone of a triangle
+\begin{scope}[shift={(6.95,2.6)}]
+  % the cut of the cone: a disk; the nonnegative weights: the inscribed triangle
+  \shade[inner color=conefill!35, outer color=conefill] (0,0) circle (\diskR);
+  \draw[coneedge, line width=0.9pt] (0,0) circle (\diskR);
+  \filldraw[fill=white, fill opacity=0.9, draw=muted!60, line width=0.5pt] plot coordinates {\simplex} -- cycle;
+  \node[text=coneedge, inner sep=0pt, font=\fontsize{10}{10}\selectfont] at (-1.38,1.33) {$\mathcal{K}$};
+  \node[note, align=center] at (-0.02,-1.03) {nonnegative\\[-1pt]weights};
+  % trust regions of Ohm
+  \foreach \e in {\dikinA,\dikinB,\dikinC,\dikinD} {
+    \filldraw[fill=ohm, fill opacity=0.09, draw=ohm!70, line width=0.45pt] plot[smooth cycle] coordinates {\e};
+  }
+  % Adam on log-weights: its flow stops on the face w3 = 0
+  \draw[loga, line width=1.15pt] plot[smooth] coordinates {\pathLog};
+  \path \logEnd coordinate (le);
+  \draw[loga, line width=1.4pt] ($(le)+(-0.12,0)$) -- ($(le)+(0.12,0)$);
+  % Adam: its first step lowers every weight by the step size and leaves the cone
+  \path \wzero coordinate (a0); \path \adamExit coordinate (ax); \path \adamOut coordinate (a3);
+  \draw[adam, line width=1.2pt] (a0) -- (ax);
+  \draw[adam, line width=1.2pt, -{Stealth[length=4.4pt,width=4pt]}] (ax) -- ($(ax)!0.38cm!(a3)$);
+  \filldraw[fill=white, draw=failred, line width=0.9pt] (ax) circle (2.2pt);
+  % Ohm: frame gradient flow
+  \draw[ohm, line width=1.55pt] plot[smooth] coordinates {\pathOhm};
+  % start and planted model
+  \path \wzero coordinate (w0); \path \wstar coordinate (ws);
+  \filldraw[fill=white, draw=ink, line width=0.6pt] (w0) circle (1.9pt);
+  \node[lab, text=ink, anchor=north] at ($(w0)+(0.02,-0.06)$) {$w_0$};
+  \node[star, star points=5, star point ratio=2.3, fill=navy, inner sep=0pt, minimum size=8pt] at (ws) {};
+  \node[lab, text=navy, anchor=south west] at ($(ws)+(0.06,0.03)$) {$w_\star$};
+  % labels
+  \node[lab, text=adam!85!black, anchor=north, align=center] at ($(ax)+(-0.12,-0.36)$) {\textbf{Adam}\\[-1pt]leaves $\mathcal{K}$};
+  \node[lab, text=loga, anchor=north west, align=left] at ($(le)+(0.06,-0.07)$) {\textbf{log-Adam}\\[-1pt]stops at $w_3\,{=}\,0$};
+  \node[lab, text=ohm, anchor=east] at ($(ws)+(-0.42,-0.36)$) {\textbf{Ohm}};
+  \node[note, text=ohm!70!black, anchor=west, align=left] at ($(ws)+(0.4,-0.28)$) {trust\\[-1.5pt]regions};
+\end{scope}
+
+% ======================================================================== (c) one step of Ohm
+\def\cx{13.59}
+\node[stagebox, fill=sAfill, draw=sA!55] (s1) at (\cx,4.43) {};
+\node[stagebox, fill=sBfill, draw=sB!55] (s2) at (\cx,3.06) {};
+\node[stagebox, fill=sCfill, draw=sC!55] (s3) at (\cx,1.69) {};
+\foreach \s/\c/\n/\t/\f/\m in {
+    s1/sA/1/Effective resistances/{$R_e=b_e^{\top}L(w)^{+}b_e$}/{one Cholesky factorization of $L(w)+\mathbf{1}\mathbf{1}^{\top}/n$},
+    s2/sB/2/Adam in resistance units/{$\gamma=g/R,\quad u=\mathrm{Adam}(\gamma),\quad x=u/R$}/{moments and step size in units of $R_e$},
+    s3/sC/3/Spectral trust region/{$w^{+}=w+\min\bigl(1,\rho/\lVert x\rVert_{w}\bigr)\,x$}/{Kirchhoff length $\lVert x\rVert_w^2=\mathrm{tr}\bigl((L^{+}L(x))^2\bigr)$}} {
+  \node[badge, fill=\c] at ($(\s.west)+(0.32,0.32)$) {\n};
+  \node[lab, anchor=west, text=\c!85!black, font=\fontsize{7.5}{8}\selectfont\bfseries] at ($(\s.west)+(0.56,0.32)$) {\t};
+  \node[lab, anchor=west, text=ink, font=\fontsize{7.5}{8}\selectfont] at ($(\s.west)+(0.56,-0.02)$) {\f};
+  \node[note, anchor=west] at ($(\s.west)+(0.56,-0.33)$) {\m};
+}
+% icons: a resistor, the unit of resistance, a trust region
+\begin{scope}[shift={($(s1.east)+(-0.72,0)$)}, sA, line width=0.8pt]
+  \draw (-0.44,0) -- (-0.28,0) -- (-0.23,0.1) -- (-0.14,-0.1) -- (-0.05,0.1) -- (0.04,-0.1) -- (0.13,0.1)
+        -- (0.22,-0.1) -- (0.27,0) -- (0.44,0);
+  \fill (-0.44,0) circle (1.1pt); \fill (0.44,0) circle (1.1pt);
+\end{scope}
+\node[circle, draw=sB, line width=0.8pt, fill=white, inner sep=0pt, minimum size=0.56cm, text=sB,
+      font=\fontsize{10}{10}\selectfont] at ($(s2.east)+(-0.72,0)$) {$\Omega$};
+\begin{scope}[shift={($(s3.east)+(-0.72,0)$)}]
+  \filldraw[fill=white, draw=sC, line width=0.7pt, rotate=-14] (0,0) ellipse (0.42 and 0.19);
+  \fill[ink] (-0.2,-0.01) circle (1pt);
+  \draw[sC!40, line width=0.6pt, dash pattern=on 1.5pt off 1pt] (0.33,-0.1) -- (0.52,-0.14);
+  \draw[sC!90!black, line width=0.75pt, -{Stealth[length=3pt,width=3pt]}] (-0.2,-0.01) -- (0.34,-0.1);
+\end{scope}
+\draw[flow] (s1.south) -- (s2.north);
+\draw[flow] (s2.south) -- (s3.north);
+% the guarantee
+\node[rounded corners=6pt, fill=ohm!9, draw=ohm, line width=0.8pt, minimum width=6.62cm, minimum height=0.68cm,
+      inner sep=2pt, soft] (g) at (\cx,0.5) {};
+\node[lab, text=ink, font=\fontsize{8}{9}\selectfont] at ($(g.center)+(0,0.09)$)
+  {$(1-\rho)\,L(w)\preceq L(w^{+})\preceq(1+\rho)\,L(w)$};
+\node[note, text=ohm!75!black] at ($(g.center)+(0,-0.2)$) {for every step size and every gradient};
+\draw[flow] (s3.south) -- (g.north);
+\end{tikzpicture}
+\end{document}
