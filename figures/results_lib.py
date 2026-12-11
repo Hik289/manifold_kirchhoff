@@ -326,8 +326,8 @@ def gff_split(lines):
 
 
 def gff_config(p, r):
-    """the '$p^2$, $r$' column"""
-    return f'{p}\\textsuperscript{{2}}, {r:g}'
+    """the '$p,r$' column"""
+    return f'{p}, {r:g}'
 
 
 def gff_cells(recs):

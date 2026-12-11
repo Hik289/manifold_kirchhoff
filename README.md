@@ -21,9 +21,9 @@
 > caps every step with a spectral trust region, so that every iterate is a valid model.
 
 <p align="center">
-  <img src="assets/ohm_overview.png" width="96%" alt="Overview of Ohm: the Kirchhoff cone of a triangle with the paths of Adam, Adam on log-weights and Ohm; one Ohm step in three stages; and the eigenvalues of L(w_t)^+ L(w_{t+1}) over the steps">
+  <img src="assets/ohm_overview.png" width="96%" alt="Overview of Ohm: the valid signed weights of a triangle with the paths of Adam, Adam on log-weights and Ohm; one Ohm step in three stages; and the eigenvalues of L(w_t)^+ L(w_{t+1}) over the steps">
 </p>
-<p align="center"><sub><b>Figure 1.</b> (a) Signed weights on a triangle are valid on the Kirchhoff cone, which contains the orthant w ≥ 0; Adam on raw weights leaves the cone, Adam on log-weights stops at the orthant, and Ohm stays inside. (b) One step of Ohm. (c) Every step of Ohm changes each Laplacian eigenvalue by a factor in [1 − ρ, 1 + ρ].</sub></p>
+<p align="center"><sub><b>Figure 1.</b> (a) Edge weights of a triangle in the plane w₁ + w₂ + w₃ = 1: the valid weights form the disk 𝒦 and the nonnegative ones the inscribed triangle. Toward a planted model with a negative edge, Adam leaves 𝒦, Adam on log-weights stops at w₃ = 0, and Ohm reaches it. (b) One step of Ohm. (c) Every step of Ohm changes each Laplacian eigenvalue by a factor in [1 − ρ, 1 + ρ], while Adam's third step makes the Laplacian indefinite.</sub></p>
 
 ## 📌 At A Glance
 
@@ -64,7 +64,7 @@ for the likelihood it is Fisher scoring with the same trust region and needs no 
 | **Validity** | Every iterate lies in $\mathcal K$, for every step size. |
 | **Conditioning** | On two $k$-node cliques joined by a bridge, the condition number at the optimum is $k^2/2$ in log-weights, $k$ in resistance units and $1$ in the Kirchhoff metric. |
 | **Dynamic range** | On trees with weights spanning a range $r_w$, sign descent needs $\Omega(r_w/\varepsilon)$ steps on raw weights and $O(\log r_w/\varepsilon)$ in resistance units. |
-| **Stationarity** | $\frac1T\sum_{t\le T}\mathbb E\Vert\bar\gamma(w_t)\Vert_2^2=O(m\log T/\sqrt T)$ for the gradient $\bar\gamma=\nabla f/R$ in resistance units. |
+| **Stationarity** | $\frac1T\sum_{t\le T}\mathbb E\Vert\nabla f(w_t)/R(w_t)\Vert_2^2=O(m\log T/\sqrt T)$, the rate of Adam, for the gradient in resistance units. |
 | **Fisher scoring** | For $\rho\le1/3$, Ohm-N shortens at most $6\,(f(w_0)-f(\hat w))/\rho^2$ steps and then converges quadratically. |
 
 ## 📊 Main Results
@@ -83,9 +83,10 @@ $10^{2}$, 176 runs per method. A run fails when an iterate leaves the cone or th
 
 **Better fits on image patches.** Test negative log-likelihood (nats per pixel, lower is better) of models of
 16×16 patches with one weight per pair of pixels at distance at most 3, trained on minibatches of 4000 patches;
-*w ≥ 0* is the better of Adam + clamping and Adam on log-weights, and × means that every step size left the cone.
+*Nonneg.* is the better of Adam + clamping and Adam on log-weights, which keep w ≥ 0, and × means that every step size
+left the cone.
 
-| Data | w ≥ 0 | Adam | Adam + backtracking | Ohm | Ohm-N |
+| Data | Nonneg. | Adam | Adam + backtracking | Ohm | Ohm-N |
 |:--|--:|--:|--:|--:|--:|
 | CIFAR-10 | 0.579 | 0.306 | 0.306 | **0.304** | **0.304** |
 | SVHN | 0.258 | × | −0.511 | −0.602 | **−0.731** |
@@ -98,25 +99,26 @@ ends 0.22 lower.
 <details>
 <summary><b>Test NLL of every image-patch model</b> (exact gradients and minibatches)</summary>
 
-p², r: patch size and radius of the graph; L-BFGS needs exact gradients; –: not run; bold: within 0.001 nats of the
-best, unless all signed-weight methods tie.
+p, r: patches of p × p pixels with edges between pixels at distance at most r; Nonneg.: the better of Adam + clamping
+and Adam on log-weights; L-BFGS needs exact gradients; –: not run; bold: within 0.001 nats of the best, unless all
+signed-weight methods tie.
 
-| Data | Gradients | p², r | w ≥ 0 | Adam | Adam + bt | L-BFGS | Ohm | Ohm-N |
+| Data | Gradients | p, r | Nonneg. | Adam | Adam + bt | L-BFGS | Ohm | Ohm-N |
 |:--|:--|:--|--:|--:|--:|--:|--:|--:|
-| CIFAR-10 | exact, 2000 iterations | 16², 2 | 0.579 | 0.361 | 0.360 | 0.360 | 0.360 | 0.360 |
-| CIFAR-10 | exact, 2000 iterations | 16², 3 | 0.579 | 0.334 | 0.317 | **0.304** | 0.307 | **0.304** |
-| CIFAR-10 | exact, 2000 iterations | 32², 2 | 0.363 | 0.130 | **0.120** | – | **0.120** | **0.120** |
-| SVHN | exact, 2000 iterations | 16², 2 | 0.258 | −0.228 | −0.327 | **−0.416** | −0.389 | **−0.415** |
-| SVHN | exact, 2000 iterations | 16², 3 | 0.258 | 0.079 | −0.351 | −0.638 | −0.515 | **−0.731** |
-| SVHN | exact, 2000 iterations | 32², 2 | 0.018 | −0.218 | −0.522 | – | −0.599 | **−0.686** |
-| Fashion-MNIST | exact, 2000 iterations | 16², 2 | 0.674 | 0.559 | 0.559 | 0.559 | 0.559 | 0.559 |
-| Fashion-MNIST | exact, 2000 iterations | 16², 3 | 0.674 | 0.548 | 0.548 | 0.548 | 0.548 | 0.548 |
-| CIFAR-10 | minibatches, 2000 epochs | 16², 2 | 0.579 | 0.360 | 0.360 | – | 0.360 | 0.360 |
-| CIFAR-10 | minibatches, 2000 epochs | 16², 3 | 0.579 | 0.306 | 0.306 | – | **0.304** | **0.304** |
-| SVHN | minibatches, 2000 epochs | 16², 2 | 0.258 | × | −0.399 | – | −0.411 | **−0.415** |
-| SVHN | minibatches, 2000 epochs | 16², 3 | 0.258 | × | −0.511 | – | −0.602 | **−0.731** |
-| Fashion-MNIST | minibatches, 2000 epochs | 16², 2 | 0.674 | 0.559 | 0.559 | – | 0.559 | 0.559 |
-| Fashion-MNIST | minibatches, 2000 epochs | 16², 3 | 0.674 | 0.548 | 0.548 | – | 0.548 | 0.548 |
+| CIFAR-10 | exact, 2000 iterations | 16, 2 | 0.579 | 0.361 | 0.360 | 0.360 | 0.360 | 0.360 |
+| CIFAR-10 | exact, 2000 iterations | 16, 3 | 0.579 | 0.334 | 0.317 | **0.304** | 0.307 | **0.304** |
+| CIFAR-10 | exact, 2000 iterations | 32, 2 | 0.363 | 0.130 | **0.120** | – | **0.120** | **0.120** |
+| SVHN | exact, 2000 iterations | 16, 2 | 0.258 | −0.228 | −0.327 | **−0.416** | −0.389 | **−0.415** |
+| SVHN | exact, 2000 iterations | 16, 3 | 0.258 | 0.079 | −0.351 | −0.638 | −0.515 | **−0.731** |
+| SVHN | exact, 2000 iterations | 32, 2 | 0.018 | −0.218 | −0.522 | – | −0.599 | **−0.686** |
+| Fashion-MNIST | exact, 2000 iterations | 16, 2 | 0.674 | 0.559 | 0.559 | 0.559 | 0.559 | 0.559 |
+| Fashion-MNIST | exact, 2000 iterations | 16, 3 | 0.674 | 0.548 | 0.548 | 0.548 | 0.548 | 0.548 |
+| CIFAR-10 | minibatches, 2000 epochs | 16, 2 | 0.579 | 0.360 | 0.360 | – | 0.360 | 0.360 |
+| CIFAR-10 | minibatches, 2000 epochs | 16, 3 | 0.579 | 0.306 | 0.306 | – | **0.304** | **0.304** |
+| SVHN | minibatches, 2000 epochs | 16, 2 | 0.258 | × | −0.399 | – | −0.411 | **−0.415** |
+| SVHN | minibatches, 2000 epochs | 16, 3 | 0.258 | × | −0.511 | – | −0.602 | **−0.731** |
+| Fashion-MNIST | minibatches, 2000 epochs | 16, 2 | 0.674 | 0.559 | 0.559 | – | 0.559 | 0.559 |
+| Fashion-MNIST | minibatches, 2000 epochs | 16, 3 | 0.674 | 0.548 | 0.548 | – | 0.548 | 0.548 |
 
 </details>
 
@@ -220,7 +222,7 @@ python scripts/summarize_results.py              # the main tables as text (--ma
 
 | In the paper | Script |
 | :-- | :-- |
-| Figure 1 (overview) | `figures/fig_overview.py` |
+| Figure 1 (overview) | `figures/fig_overview.py` (typeset with LaTeX: needs `pdflatex` and the newtx fonts) |
 | Figure 2 (barbells, dynamic range) | `figures/fig_theory.py` (measurements: `figures/mechanism.py`) |
 | Figure 3 (step-size sweeps) | `figures/fig_stepsize.py` |
 | Figure 4 (image patches, minibatches) | `figures/fig_gff_mb.py` |

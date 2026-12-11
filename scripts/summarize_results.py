@@ -23,7 +23,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..'))
 SUP = str.maketrans('0123456789-', '\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079\u207b')
-GFF_METHODS = ['w \u2265 0', 'Adam', 'Adam + bt', 'L-BFGS', 'Ohm', 'Ohm-N']
+GFF_METHODS = ['Nonneg.', 'Adam', 'Adam + bt', 'L-BFGS', 'Ohm', 'Ohm-N']
 TEACHER_METHODS = ['Adam', 'Adam + clamp', 'Adam + bt', 'log-Adam', 'L-BFGS', 'Newton', 'Ohm',
                    'Ohm-N']
 DS_LONG = {'F-MNIST': 'Fashion-MNIST'}                     # row labels of the one-column tables of the paper
@@ -155,7 +155,7 @@ def gff_tables(tables, md):
                 patch, radius = plain(cells[1], md).split(',')
                 rows.append([DS_LONG.get(data, data), title, f'{patch.strip()}, {radius.strip()}'] +
                             [plain(c, md) for c in cells[2:8]])
-        head = ['Data', 'Gradients', 'p\u00b2, r'] + GFF_METHODS
+        head = ['Data', 'Gradients', 'p, r'] + GFF_METHODS
         out[name] = table(head, rows, md, align=[':--', ':--', ':--'] + ['--:'] * 6)
     return out
 
