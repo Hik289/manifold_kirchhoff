@@ -286,7 +286,7 @@ def draw_card1(x, D):
     for (px, py) in P:
         circle(px, py, 2.55, fill='FFFFFF', draw=HEX['ink'], lw=0.6)
     mx = (P[a][0] + P[b][0]) / 2
-    text(mx + 3.2, (P[a][1] + P[b][1]) / 2, r'$e^-$', 7.0, color='red', anchor='west', sf=False)
+    text(mx + 3.2, (P[a][1] + P[b][1]) / 2, r'$e$', 7.3, color='red', anchor='west', sf=False)
     lab(cx, r'$w_t\in\mathcal{K}$')
     # Laplacian
     mxl = x + 50.4
@@ -310,7 +310,7 @@ def draw_card2(x, D):
     vector(vx, CARD_TOP + GLYPH_Y, S['R'], hue, mark=B.NEG)
     lab(vx + CELL_W / 2, r'$R_t$')
     dim(vx + CELL_W / 2, r'$m$')
-    text(vx + CELL_W + 2.0, CARD_TOP + GLYPH_Y + (B.NEG + 0.5) * CELL_H, r'$e^-$', 6.6, color='red',
+    text(vx + CELL_W + 2.0, CARD_TOP + GLYPH_Y + (B.NEG + 0.5) * CELL_H, r'$e$', 7.0, color='red',
          anchor='west', sf=False)
     formula(x, 1, r'$L_t^{+}=(L_t+P_{\mathcal{U}})^{-1}-P_{\mathcal{U}}$', r'$R_{t,e}=b_e^{\top}L_t^{+}b_e$')
 
