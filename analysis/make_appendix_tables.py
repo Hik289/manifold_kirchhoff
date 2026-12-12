@@ -15,7 +15,7 @@ def sci(v):
     if v is None or not math.isfinite(v):
         return r'\failval{failed}'
     if v < 1e-14:
-        return r'$<\!10^{-14}$'
+        return '0'
     e = int(math.floor(math.log10(v))); mant = v / 10 ** e
     if mant >= 9.95:
         mant, e = 1.0, e + 1
@@ -87,7 +87,7 @@ def main():
         f'$[{lo_tr:.2f},{hi_tr:.2f}]$; without the trust region $[{lo_no / 10 ** math.floor(math.log10(lo_no)):.0f}\\cdot10^{{{math.floor(math.log10(lo_no))}}},{hi_no:.0f}]$' + r' \\',
         r'\Cref{prop:main-scoring} & at most $6\Delta f/\rho^2$ shortened steps, then $\lambda_{k+1}\le(\lambda_k/(1-\lambda_k))^2$ & '
         f'{min(s[0] for s in sc)} to {max(s[0] for s in sc)} shortened steps against bounds of {min(s[1] for s in sc):.0f} to ${max(s[1] for s in sc) / 1e5:.1f}\\cdot10^5$; '
-        f'gap $<10^{{-14}}$ at most {max(s[2] - s[0] for s in sc)} steps later' + r' \\',
+        f'gap at machine precision after at most {max(s[2] - s[0] for s in sc)} more steps' + r' \\',
         r'\Cref{prop:main-barbell} & iterations $\propto\kappa$: slopes $2$, $1$, $0$ in $k$ & '
         f'measured slopes ${slope("log"):.2f}$, ${slope("frame"):.2f}$, ${slope("kirchhoff"):.2f}$ for $k=4,\\dots,32$' + r' \\',
         r'\Cref{thm:main-range} & raw $\ge((1-\varepsilon)r_w-1)/(2\varepsilon)$, frame $\le\lceil(1+2\varepsilon)\log(r_w)/\varepsilon\rceil$ & '

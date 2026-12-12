@@ -1,11 +1,10 @@
 """Wall-clock time of one step of every method (one CPU thread, double precision): the timings of the cost table.
 
 One step = Cholesky factorization of L(w) + P, the Gaussian-free-field objective <w, R*> - log det(L(w) + P) and its
-gradient by autograd, and the update of the method. The median over steps 6-25 is reported in milliseconds for the
-Les Miserables graph (77 nodes, 254 edges) and the 16 x 16 (radius 3, 3026 edges) and 32 x 32 (radius 2, 5826 edges)
-pixel graphs. Ohm-N ('ours_ng': the natural-gradient step, here with the trust radius 0.5, which does not
-change the cost), which factors the m x m metric, is skipped on graphs with more than 4000 edges. The timings of the
-paper are in results/bench_cost.json.
+gradient by autograd, and the update of the method. The median over steps 6-25 is reported in milliseconds for every
+method on the Les Miserables graph (77 nodes, 254 edges) and the 16 x 16 (radius 3, 3026 edges) and 32 x 32 (radius 2,
+5826 edges) pixel graphs. Ohm-N ('ours_ng': the natural-gradient step, here with the trust radius 0.5, which does not
+change the cost) factors the m x m metric in every step. The timings of the paper are in results/bench_cost.json.
 
 usage: python experiments/bench_cost.py [--out runs/bench_cost.json]
 """
@@ -46,8 +45,6 @@ def main():
         Rt = ops.resistances(target)
         res = {}
         for meth in METHODS:
-            if meth == 'ours_ng' and ops.m > 4000:
-                continue
             w = torch.nn.Parameter(torch.ones(ops.m, dtype=torch.float64))
             lr = 0.01 if meth.startswith('adam') else (2.0 if meth == 'ours_ng' else 0.1)
             opt = make_edge_optimizer(meth, ops, w, lr)

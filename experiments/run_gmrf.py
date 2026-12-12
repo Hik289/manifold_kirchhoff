@@ -11,7 +11,9 @@ full-batch steps (--batch 0) or of minibatch steps (--batch B: ntrain // B steps
 replacement; the cosine schedule then runs over all steps). The record holds the training and test NLL per pixel and
 the fraction of negative conductances every 10 epochs (and at epochs 1-9), the learned conductances, and the error of
 inpainting a fixed random half of the pixels and the central block of side p/2 by the conditional mean of the learned
-field (harmonic extension), relative to the energy of the missing pixels, with six example reconstructions.
+field (harmonic extension), relative to the energy of the missing pixels, with six example reconstructions. A failed
+run has no final inpainting errors; its last_valid holds the epoch and the two inpainting errors of its last evaluated
+iterate (the last point of its curve).
 
 Data: grayscale patches of MNIST, Fashion-MNIST, CIFAR-10 or SVHN, read through torchvision from <data_root>/vision
 (data_root: --data_root, else $KIRCH_DATA, else data/). The patches depend only on (data, patch, ntrain, ntest) and
@@ -161,6 +163,7 @@ for ep in range(1, a.epochs + 1):
             with torch.no_grad():
                 te = float(nll(w, Ete)); tr = float(nll(w, Etr))
                 rec['curve'].append(dict(epoch=ep, train=tr / n, test=te / n, neg=float((w < 0).float().mean())))
+                w_last = w.detach().clone(); ep_last = ep
     except (OutsideCone, FloatingPointError, RuntimeError, torch.linalg.LinAlgError) as e:
         status = f'diverged at epoch {ep}: {type(e).__name__}: {str(e)[:200]}'
         rec['diverged'] = True
@@ -184,6 +187,9 @@ def inpaint_mse(wv, P, mask):
 mrng = np.random.default_rng(99)
 rand_mask = np.zeros(n, bool); rand_mask[mrng.choice(n, n // 2, replace=False)] = True
 blk = np.zeros((k, k), bool); q = k // 4; blk[q:k - q, q:k - q] = True; block_mask = blk.reshape(-1)
+if rec['diverged'] and rec['curve']:      # a failed run: inpainting at the last evaluated iterate
+    rec['last_valid'] = dict(epoch=ep_last, inpaint_random=inpaint_mse(w_last, Pte, rand_mask),
+                             inpaint_block=inpaint_mse(w_last, Pte, block_mask))
 if not rec['diverged']:
     rec['inpaint_random'] = inpaint_mse(w, Pte, rand_mask)
     rec['inpaint_block'] = inpaint_mse(w, Pte, block_mask)

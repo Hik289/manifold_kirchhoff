@@ -50,10 +50,11 @@ def load_teacher(exps=('teacher_grid', 'final_teacher', 'second', 'scoring')):
     return out
 
 
-def load_gff(exps=('gff_grid', 'second', 'final_gff_grid', 'final_gff')):
+def load_gff(exps=('gff_grid', 'second', 'final_gff_grid', 'final_gff', 'lbfgs32')):
     """dict[(dataset, patch, radius)][method] = best run (by final training NLL).
     Folders are read in order and a (configuration, method, step size) seen earlier is not read again, so the local
-    16x16 grid runs take precedence over the earlier remote runs of the same configuration."""
+    16x16 grid runs take precedence over the earlier remote runs of the same configuration. lbfgs32: the local L-BFGS
+    runs on 32x32 patches (CPU, the settings of the 16x16 L-BFGS runs in 'second')."""
     out = collections.defaultdict(dict)
     seen = set()
     for exp in exps:
@@ -152,13 +153,14 @@ def _ph(s):
 
 class Num:
     """A number of a table cell before alignment: x with `dec` decimals; plus: '+' before positive values (changes);
-    rel: '<' or '>' before it (a bound); bold: \\best; pre: put before the cell (a \\cellcolor). Zero after rounding
-    is unsigned. Rendered by align (or render with a column format)."""
-    def __init__(self, x, dec, plus=False, rel='', bold=False, pre=''):
+    rel: '<' or '>' before it (a bound); bold: \\best; pre: put before the cell (a \\cellcolor); fail: set in red
+    (\\failval), the value of a failed run at its last evaluation. Zero after rounding is unsigned. Rendered by align
+    (or render with a column format)."""
+    def __init__(self, x, dec, plus=False, rel='', bold=False, pre='', fail=False):
         s = f'{abs(x):.{dec}f}'
         self.sign = '' if float(s) == 0 else ('-' if x < 0 else ('+' if plus else ''))
         self.ip, _, self.fp = s.partition('.')
-        self.rel, self.bold, self.pre = rel, bold, pre
+        self.rel, self.bold, self.pre, self.fail = rel, bold, pre, fail
 
 
 def col_format(cells):
@@ -191,7 +193,8 @@ def render(n, fmt):
             hidden = ''
         else:
             hidden += text
-    return n.pre + bold(s + _ph(hidden), n.bold)
+    body = bold(s + _ph(hidden), n.bold)
+    return n.pre + (r'\failval{' + body + '}' if n.fail else body)
 
 
 def align(rows, fmts=None):
@@ -234,8 +237,8 @@ def auto_dec(x):
 
 def sci(x, floor=1e-14, pad=False):
     """Positive x as text in scientific notation with two digits, 6.4·10^−2; below `floor` (machine precision)
-    '<10^−14'. pad: the cells of a centred column line up on the 10: phantoms after the exponent widen it to a sign
-    and two digits (after it, so that 10^0 shows no gap), and the bound '<' sits in a phantom mantissa."""
+    '0', which the captions define as zero to machine precision. pad: the cells of a centred column line up on the
+    10: phantoms after the exponent widen it to a sign and two digits (after it, so that 10^0 shows no gap)."""
     def ten(e):
         d = str(abs(e))
         s = (MINUS if e < 0 else '') + d
@@ -243,7 +246,7 @@ def sci(x, floor=1e-14, pad=False):
             s += _ph(('' if e < 0 else MINUS) + '0' * (2 - len(d)))
         return r'10\textsuperscript{' + s + '}'
     if x < floor:
-        return (r'\phantom{0.0$\cdot$}\llap{$<$}' if pad else '$<$') + ten(round(math.log10(floor)))
+        return '0'                                # zero to machine precision (the caption says so)
     e = math.floor(math.log10(x))
     m = x / 10 ** e
     if m >= 9.95:
@@ -301,54 +304,69 @@ def count_pct(k, n, width=3, pct_width=2):
             '(' + p + r'\%)')
 
 
-# ----- the rows of tab:gff (exact-gradient rows from make_results_tex.py, minibatch rows from make_minibatch_tex.py)
-GFF_COLS = ('nonneg', 'adam', 'adam_bt', 'lbfgs_bt', 'kadam_d', 'ours_ng')   # each block: test NLL, inpainting
+# ----- the rows of the image-patch tables: tab:gff-all (exact gradients, rows from make_results_tex.py) and
+# tab:gff-mb (minibatches, rows from make_minibatch_tex.py), each with a test-NLL block and an inpainting block
+GFF_COLS = ('nonneg', 'adam', 'adam_bt', 'lbfgs_bt', 'kadam_d', 'ours_ng')   # exact gradients
+MB_COLS = ('nonneg', 'adam', 'adam_bt', 'kadam_d', 'ours_ng')                # minibatches (L-BFGS needs exact values)
 TOL_NLL, TOL_INP = 1e-3, 0.05     # bold: within 0.001 nats per pixel / 0.05 points of the best
-# fixed column formats of tab:gff (its two blocks are written by two scripts): data, p^2 r, then test NLL (a sign
-# slot, one integer digit, three decimals) and inpainting error in % (two integer digits, one decimal). The test NLL
-# goes to tab:gff in the main text and the inpainting error to tab:gff-inpaint in the appendix (gff_split).
-GFF_FMT = [None, None] + [(False, True, 1, 3)] * len(GFF_COLS) + [(False, False, 2, 1)] * len(GFF_COLS)
 
 
-def gff_split(lines):
-    """Split rendered rows of tab:gff (label, label, 6 test-NLL cells, 6 inpainting cells) into the rows of the
-    test-NLL table (tab:gff) and of the inpainting table (tab:gff-inpaint); raw lines are copied to both."""
+def gff_fmt(cols=GFF_COLS):
+    """fixed column formats of the rows of an image-patch table (cells of gff_cells): data, p^2 r, then test NLL (a
+    sign slot, one integer digit, three decimals) and inpainting error in % (two integer digits, one decimal), so
+    that the two blocks of a table, split by gff_split, share the formats of their columns"""
+    return [None, None] + [(False, True, 1, 3)] * len(cols) + [(False, False, 2, 1)] * len(cols)
+
+
+GFF_FMT, MB_FMT = gff_fmt(GFF_COLS), gff_fmt(MB_COLS)
+
+
+def gff_split(lines, cols=GFF_COLS):
+    """Split rendered rows (label, label, test-NLL cells, inpainting cells, one of each per column of cols) into the
+    rows of the test-NLL block and of the inpainting block of the table; raw lines are copied to both."""
     nll, inp = [], []
     for ln in lines:
         body = ln[:-len(r' \\')] if ln.endswith(r' \\') else None
         cells = body.split(' & ') if body is not None else None
-        if cells is None or len(cells) != 2 + 2 * len(GFF_COLS):
+        if cells is None or len(cells) != 2 + 2 * len(cols):
             nll.append(ln); inp.append(ln); continue
-        k = 2 + len(GFF_COLS)
+        k = 2 + len(cols)
         nll.append(' & '.join(cells[:k]) + r' \\')
         inp.append(' & '.join(cells[:2] + cells[k:]) + r' \\')
     return nll, inp
 
 
+def failed_record(test, inpaint_random=None, train=None):
+    """the cell record of a method whose every step size failed: the values at the last evaluation before the
+    failure of the step size selected by the training NLL there (shown in red by gff_cells)"""
+    return dict(failed=True, test=test, inpaint_random=inpaint_random, train=train)
+
+
+def is_ok(r):
+    """a cell record of a run that finished (not None, not failed)"""
+    return isinstance(r, dict) and not r.get('failed')
+
+
 def gff_config(p, r):
-    """the '$p,r$' column"""
-    return f'{p}, {r:g}'
+    """the 'Patches' column: patch size and radius"""
+    return f'{p}$\\times${p}, $r={r:g}$'
 
 
-def gff_cells(recs):
-    """The twelve cells of a row of tab:gff (Num or str), test NLL then inpainting error (%), each in the column
-    order GFF_COLS, from recs[col] = None (not applicable or not run), 'fail' (every step size left the cone) or a run
-    record with 'test' and 'inpaint_random'. Bold by ties() on the printed values; signed-weight columns: all but
-    'nonneg'. Render the rows with tex_rows(rows, GFF_FMT)."""
+def gff_cells(recs, cols=GFF_COLS):
+    """The cells of a row of an image-patch table (Num or str), test NLL then inpainting error (%), each in the
+    column order cols, from recs[col] = None (not run) or a record with 'test' and 'inpaint_random' (failed_record:
+    a method that failed at every step size, its values in red). Bold by ties() on the printed values, never on a
+    failed value; signed-weight columns: all but 'nonneg'. Render the rows with tex_rows(rows, gff_fmt(cols))."""
     out = []
+    bad = [isinstance(recs.get(c), dict) and bool(recs[c].get('failed')) for c in cols]
     for field, dec, scale, tol in (('test', 3, 1.0, TOL_NLL), ('inpaint_random', 1, 100.0, TOL_INP)):
         vals = []
-        for c in GFF_COLS:
+        for c, b in zip(cols, bad):
             r = recs.get(c)
             v = r.get(field) if isinstance(r, dict) else None
             vals.append(scale * v if _fin(v) else None)
-        flags = ties(vals, tol, key=lambda v: round(v, dec), signed=[c != 'nonneg' for c in GFF_COLS],
-                     failed=[recs.get(c) == 'fail' for c in GFF_COLS])
-        for c, v, f in zip(GFF_COLS, vals, flags):
-            if recs.get(c) == 'fail':
-                out.append(FAIL)
-            elif v is None:
-                out.append(NA)
-            else:
-                out.append(Num(v, dec, bold=f))
+        flags = ties([None if b else v for v, b in zip(vals, bad)], tol, key=lambda v: round(v, dec),
+                     signed=[c != 'nonneg' for c in cols], failed=bad)
+        for v, f, b in zip(vals, flags, bad):
+            out.append(NA if v is None else Num(v, dec, bold=f and not b, fail=b))
     return out

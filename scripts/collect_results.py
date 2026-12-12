@@ -16,7 +16,10 @@ family: teacher (planted models), gff (image patches, exact gradients) or miniba
 Only the runs of the job lists of experiments/make_jobs.py are collected; other files in <runs> are counted and
 skipped. Rows are written in the order in which the loaders of the paper read the run files (glob order for the
 planted models, sorted names for the image patches), so that ties in the step-size selection resolve as they do on
-the run files. Failed runs get the flag left_cone of results_lib.left_cone, computed from the run file.
+the run files. Failed runs get the flag left_cone of results_lib.left_cone, computed from the run file, and failed
+image-patch runs the inpainting errors at their last evaluation (last_inpaint_random, last_inpaint_block): the
+record's last_valid (experiments/run_gmrf.py), else that of a re-run of the same configuration in
+<runs>/<stage>/last_valid/<name>.json, which must reproduce the stored curve (minibatch_lib._last_valid).
 
 usage: python scripts/collect_results.py [--runs runs] [--out results] [--family teacher gff minibatch]
        (runs: $KIRCH_RUNS, else runs/ at the repository root)
@@ -36,7 +39,7 @@ REPO = os.path.abspath(os.path.join(HERE, '..'))
 STAGES = {
     'teacher': ['teacher_grid', 'final_teacher', 'second', 'scoring', 'control', 'capstats', 'margin',
                 'ablation_grid', 'lr_sweep'],
-    'gff': ['gff_grid', 'second', 'final_gff_grid', 'final_gff', 'ablation_grid'],
+    'gff': ['gff_grid', 'second', 'final_gff_grid', 'final_gff', 'lbfgs32', 'ablation_grid'],
     'minibatch': ['final_minibatch', 'final_minibatch_eps'],
 }
 EARLY = 400            # failed runs that stopped within this many iterations keep their full curve
@@ -86,7 +89,8 @@ def teacher_row(stage, name, d, left):
                 cap_hits=d.get('cap_hits'), backtracks=d.get('backtracks'), seconds=d.get('seconds'))
 
 
-def gff_row(stage, name, d, left):
+def gff_row(stage, name, d, left, lv=None):
+    """lv: inpainting errors at the last evaluation of a failed run (minibatch_lib._last_valid), or None"""
     c = d['config']
     curve = d.get('curve') or []
     last = curve[-1] if curve else {}
@@ -96,8 +100,9 @@ def gff_row(stage, name, d, left):
                 epochs=c.get('epochs'), ntrain=c.get('ntrain'), ntest=c.get('ntest'), n=d.get('n'), m=d.get('m'),
                 last_epoch=last.get('epoch'), last_train=last.get('train'), last_test=last.get('test'),
                 last_neg=last.get('neg'), inpaint_random=d.get('inpaint_random'),
-                inpaint_block=d.get('inpaint_block'), diverged=bool(d.get('diverged')), left_cone=left,
-                status=d.get('status', ''), seconds=d.get('seconds'))
+                inpaint_block=d.get('inpaint_block'), last_inpaint_random=lv['inpaint_random'] if lv else None,
+                last_inpaint_block=lv['inpaint_block'] if lv else None, diverged=bool(d.get('diverged')),
+                left_cone=left, status=d.get('status', ''), seconds=d.get('seconds'))
 
 
 def columns(curve):
@@ -184,6 +189,7 @@ def selected_rows(family, sel):
 
 def collect(family, runs, out, wanted):
     import results_lib as RL
+    import minibatch_lib as MB
     import runstore as RS
     from ohm import pixel_graph
     sel_files, sel = selected_files(family)
@@ -202,9 +208,13 @@ def collect(family, runs, out, wanted):
             run = f'{stage}/{name}'
             kept.add(f)
             left = RL.left_cone(d)
-            rows.append((teacher_row if family == 'teacher' else gff_row)(stage, name, d, left))
             curve = d.get('curve') or []
             failed = bool(d.get('diverged')) or not curve or not math.isfinite(curve[-1]['train'])
+            if family == 'teacher':
+                rows.append(teacher_row(stage, name, d, left))
+            else:
+                rows.append(gff_row(stage, name, d, left, MB._last_valid(d, stage, f, curve) if failed and curve
+                                    else None))
             if f in sel_files or stage == 'scoring' or (failed and curve and curve[-1]['epoch'] <= EARLY):
                 curves[run] = columns(curve)
             if family == 'teacher' and 'w_final' in d:

@@ -1,17 +1,18 @@
 """Ablation table (tab:ablation): frame moments against moments in edge units, the trust radius, no trust region.
 Every variant uses the best of the common step-size grid (10^-3 ... 100, eleven step sizes) by the final training
-objective. The column of Ohm (rho = 0.5) is absolute; every other column is the change from it (planted
-models: log10 of the final suboptimality; image patches: test NLL), shaded when it is worse or better by at least
-one decade or 0.01 nats (results_lib.change). A variant that fails at every step size shows 'left K' when every one
-of its runs left the cone (results_lib.left_cone), 'failed' otherwise. Row 'SVHN, minibatch': the minibatch grids
-(minibatch_lib, six step sizes, lowest final training NLL on the full training set); it is left out unless the
-grids of all variants are complete. Summary rows: failed runs (full batch) and
-the one-step spectral change on Les Miserables (results/mechanism.json; the columns without a measurement show the
-bound [1 - rho, 1 + rho] of thm:main-step in grey). Every decimal number, the endpoints of the spectral ranges
-included, is padded to the format of its column (results_lib.render), so that decimal points line up in each column.
+objective. Every column shows the value of its variant (planted models: the final suboptimality in scientific
+notation, '0' at machine precision; image patches: the test NLL); the variants other than Ohm (rho = 0.5) are shaded
+when they are worse or better than Ohm by at least one decade or 0.01 nats. A variant that fails at every step size
+shows 'left K' when every one of its runs left the cone (results_lib.left_cone), 'failed' otherwise (neither occurs
+with exact gradients). Row 'SVHN, minibatch': the minibatch grids (minibatch_lib, six step sizes, lowest final
+training NLL on the full training set); a variant that fails at every step size shows, in red, its test NLL at the
+last evaluation before the failure (the step size with the lowest training NLL there). The row is left out unless the
+grids of all variants are complete. Summary rows: failed runs (full batch) and the one-step spectral change on Les
+Miserables (results/mechanism.json; the columns without a measurement show the bound [1 - rho, 1 + rho] of
+thm:main-step in grey). Decimal numbers line up on the decimal point in each column (results_lib.tex_rows).
 Writes analysis/output/tables/ablation_rows.tex and prints the numbers behind it."""
 import os, json, math, collections
-from results_lib import DATA, NA, LEFT, MINUS, Num, num, change, frac, left_cone, tex_rows, col_format, render
+from results_lib import DATA, NA, LEFT, MINUS, Num, num, frac, left_cone, tex_rows, col_format, sci
 import minibatch_lib as MB
 import runstore as RS
 
@@ -24,8 +25,8 @@ GFF = ['cifar10', 'svhn']
 PROB = [r"Les Mis\'erables", r"Karate club", r"Grid 20$\times$20", r"IEEE 300-bus", r"10-NN graph", r"Les Mis\'erables",
         r"CIFAR-10", r"SVHN"]
 # group header rows, before the row of the given index of PROB
-GROUP = {0: r'Signed planted models: $\log_{10}$ final suboptimality',
-         4: r'Positive planted models: $\log_{10}$ final suboptimality',
+GROUP = {0: r'Signed planted models: final suboptimality',
+         4: r'Positive planted models: final suboptimality',
          6: r'Image patches, 16$\times$16, $r={}$3: test NLL'}
 LRS = ['0.001', '0.003', '0.01', '0.03', '0.1', '0.3', '1.0', '3.0', '10.0', '30.0', '100.0']   # the common grid
 MB_LRS = [0.03, 0.1, 0.3, 1.0, 3.0, 10.0]          # the minibatch grid
@@ -72,78 +73,86 @@ def lg(v):
     return math.log10(max(v, FLOOR))
 
 
+def shade(tag):
+    return r'\cellcolor{' + tag + '}' if tag else ''
+
+
 def planted_cells(vals, left):
-    """Ours: log10 of the final suboptimality ('<-14' at machine precision); others: change of it, a bound when
-    exactly one of the two is at machine precision. left[i]: every run of variant i left the cone (failed cells).
-    Numbers are results_lib.Num cells, aligned on the decimal point over the whole column by tex_rows"""
+    """final suboptimality of every variant in scientific notation (results_lib.sci; '0' at machine precision); the
+    other variants are shaded when they are worse (better) than ours by at least one decade. left[i]: every run of
+    variant i left the cone (failed cells)"""
     ref = vals[0]
-    if not math.isfinite(ref):
-        return [fail_cell(left[0])] + [NA] * (len(vals) - 1)
-    cells = [Num(lg(FLOOR), 0, rel='<') if ref < FLOOR else Num(lg(ref), 1)]
-    for v, lf in zip(vals[1:], left[1:]):
+    cells = []
+    for i, (v, lf) in enumerate(zip(vals, left)):
         if not math.isfinite(v):
             cells.append(fail_cell(lf))
             continue
-        bound = '>' if (ref < FLOOR <= v) else ('<' if (v < FLOOR <= ref) else '')
-        cells.append(change(lg(v) - lg(ref), 1, TOL_LOG, bound))
+        tag = ''
+        if i > 0 and math.isfinite(ref):
+            d = lg(v) - lg(ref)
+            tag = 'worsebg' if d >= TOL_LOG - 1e-9 else ('betterbg' if d <= -TOL_LOG + 1e-9 else '')
+        cells.append(shade(tag) + ('0' if v < FLOOR else sci(v, pad=True)))
     return cells
 
 
-def nll_cells(vals, left):
-    """Ours: test NLL; others: change of it, with the three decimals of the Ours column (so that a change below the
-    shading threshold of 0.01 nats never prints as 0.01). left: as in planted_cells"""
+def nll_cells(vals, left, failed=None):
+    """test NLL of every variant with three decimals; the other variants are shaded when they are worse (better) than
+    ours by at least 0.01 nats. left: as in planted_cells; failed[i]: variant i failed at every step size and vals[i]
+    is its test NLL at the last evaluation before the failure (red, not shaded)"""
     ref = vals[0]
-    if not math.isfinite(ref):
-        return [fail_cell(left[0])] + [NA] * (len(vals) - 1)
-    return [Num(ref, 3)] + [fail_cell(lf) if not math.isfinite(v) else change(v - ref, 3, TOL_NLL)
-                            for v, lf in zip(vals[1:], left[1:])]
+    cells = []
+    for i, (v, lf) in enumerate(zip(vals, left)):
+        if failed and failed[i] and math.isfinite(v):
+            cells.append(Num(v, 3, fail=True))
+            continue
+        if not math.isfinite(v):
+            cells.append(fail_cell(lf))
+            continue
+        tag = ''
+        if i > 0 and math.isfinite(ref):
+            d = round(v - ref, 3)
+            tag = 'worsebg' if d >= TOL_NLL - 1e-9 else ('betterbg' if d <= -TOL_NLL + 1e-9 else '')
+        cells.append(Num(v, 3, pre=shade(tag)))
+    return cells
 
 
 def minibatch_values():
     """test NLL of the selected run (lowest final training NLL on the full training set) of every variant on SVHN,
-    r = 3, with minibatch gradients, and whether every failed run of the variant left the cone; (None, None) unless
-    the grids of all variants are complete"""
+    r = 3, with minibatch gradients (a variant that failed at every step size: the test NLL at the last evaluation
+    before the failure), whether every failed run of the variant left the cone, and whether the variant failed at
+    every step size; (None, None, None) unless the grids of all variants are complete"""
     runs, best = MB.load()
     key = ('svhn', 3.0)
     if key not in runs or any(any(lr not in runs[key].get(m, {}) for lr in MB_LRS) for m in VARIANTS):
         have = {m: sorted(runs.get(key, {}).get(m, {})) for m in VARIANTS}
         print('SVHN minibatch ablation incomplete, row left out:', have)
-        return None, None
-    vals = [float('inf') if best[key][m]['failed'] else best[key][m]['test'] for m in VARIANTS]
+        return None, None, None
+    failed = [bool(best[key][m]['failed']) for m in VARIANTS]
+    vals = [best[key][m]['last_test'] if f else best[key][m]['test'] for m, f in zip(VARIANTS, failed)]
     left = []
     for m, v in zip(VARIANTS, vals):
         bad = [r for r in runs[key][m].values() if r['failed']]
         ex = [left_cone(RS.load(r['file'])) for r in bad]
         left.append(bool(bad) and all(ex))
-        print(f'SVHN minibatch {m}: ' + ('every step size failed' if not math.isfinite(v) else
-                                         f'selected eta={best[key][m]["lr"]:g}, test NLL {v:.4f}') +
+        print(f'SVHN minibatch {m}: ' + (f'every step size failed; eta={best[key][m]["lr"]:g} has the lowest training '
+                                          f'NLL at its last evaluation (epoch {best[key][m]["last_epoch"]}), test NLL '
+                                          f'there {v:.4f}' if failed[VARIANTS.index(m)] else
+                                          f'selected eta={best[key][m]["lr"]:g}, test NLL {v:.4f}') +
               f'; failed {len(bad)}/{len(runs[key][m])}, of which left the cone {sum(ex)} '
               f'(status OutsideCone: {sum("OutsideCone" in r["status"] for r in bad)}, the others by the Cholesky '
               f'test of their final weights)')
-    return vals, left
+    return vals, left, failed
 
 
 def interval(lo, hi, fmt=None, grey=False):
-    """the eigenvalue range [lo, hi] as two stacked lines; grey: a bound of the theory, not a measurement. Endpoints
-    of 0.01 to 10 have two decimals; when both fit the column format fmt (results_lib.col_format of the data rows)
-    they are padded to it, so that their decimal points line up with the numbers above; otherwise (e.g. 8·10^-5 and
-    135) the two lines are centred like the other cells that are not plain decimals"""
-    def plain(x):
+    """the eigenvalue range [lo, hi] on one line; grey: a bound of the theory, not a measurement. Endpoints of 0.01 to
+    10 have two decimals, larger ones none, smaller ones are written as d·10^-k"""
+    def txt(x):
         if x >= 0.01:
-            return Num(x, 2) if x < 10 else Num(x, 0)
-        return None                                  # scientific notation
-
-    def sci_text(x):
+            return num(x, 2 if x < 10 else 0)
         e = math.floor(math.log10(x))
         return f'{x / 10 ** e:.0f}$\\cdot$10\\textsuperscript{{{MINUS}{-e}}}'
-    ends = [plain(lo), plain(hi)]
-    try:
-        if fmt is None or None in ends:
-            raise ValueError
-        txt = [render(n, fmt) for n in ends]
-    except ValueError:
-        txt = [num(x, 2 if x < 10 else 0) if n is not None else sci_text(x) for x, n in zip((lo, hi), ends)]
-    s = r'\begin{tabular}[c]{@{}c@{}}' + txt[0] + r'\\' + txt[1] + r'\end{tabular}'
+    s = '[' + txt(lo) + ', ' + txt(hi) + ']'
     return r'\textcolor{black!45}{' + s + '}' if grey else s
 
 
@@ -197,9 +206,9 @@ def main():
         lf = [left[(prob, m)] for m in VARIANTS]
         rows.append([pname] + (planted_cells(vals, lf) if kind == 't' else nll_cells(vals, lf)))
         print(pname, {m: (best[(prob, m)][2], best[(prob, m)][1]) for m in VARIANTS})
-    mb, mb_left = minibatch_values()
+    mb, mb_left, mb_failed = minibatch_values()
     if mb is not None:
-        rows.append(['SVHN, minibatch'] + nll_cells(mb, mb_left))
+        rows.append(['SVHN, minibatch'] + nll_cells(mb, mb_left, mb_failed))
     rows.append(r'\midrule')
     # planted runs only (the image runs have no suboptimality); 'Failed runs' counts every full-batch run
     rows.append(['Failed runs'] + [frac(fails[m], runs[m], fail=True) for m in VARIANTS])
@@ -207,7 +216,7 @@ def main():
     # column formats (a nested two-line cell is not seen by tex_rows)
     lists = [r for r in rows if isinstance(r, list)]
     fmts = [col_format([r[j] for r in lists if j < len(r)]) for j in range(NCOL)]
-    rows.append([r'\begin{tabular}[c]{@{}l@{}}Eigenvalue range\\(min, max)\end{tabular}'] + spectral_cells(fmts[1:]))
+    rows.append(['Eigenvalue range'] + spectral_cells(fmts[1:]))
     rows = tex_rows(rows, fmts)
     open(os.path.join(SD, 'ablation_rows.tex'), 'w').write('\n'.join(rows) + '\n')
     print('\n'.join(rows))

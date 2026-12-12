@@ -4,16 +4,17 @@
              Gaussian-free-field (kl) and voltage (volt) objectives, Ohm-N, L-BFGS and damped Newton, the
              Fisher-scoring check, the trust-region controls, the reruns that count the shortened steps, the teachers
              near the stability limit, the teacher ablations, and the runs that store the learned conductances
-  gff        Gaussian free fields of image patches with exact gradients (504 runs): 16 x 16 step-size grids, L-BFGS and
-             the image ablations (CPU); 32 x 32 patches and Ohm-N (GPU)
+  gff        Gaussian free fields of image patches with exact gradients (510 runs): 16 x 16 step-size grids, L-BFGS on
+             16 x 16 and 32 x 32 patches and the image ablations (CPU); the 32 x 32 step-size grids and Ohm-N (GPU)
   minibatch  the same 16 x 16 fields with minibatches of 4000 patches, the ablations on SVHN, and Adam + backtracking
              with Adam's epsilon 1e-16 on SVHN (GPU, 213 runs)
 
 Every run writes <root>/<stage>/runs/<name>.json (lr_sweep: <root>/lr_sweep/<name>.json); the stages are the
 folders that scripts/collect_results.py reads: teacher_grid, final_teacher, second, scoring, control, capstats,
-margin, ablation_grid, lr_sweep, gff_grid, final_gff, final_gff_grid, final_minibatch and final_minibatch_eps. The
-lane tells jobqueue.py where to run a job; it appends --device cpu or --device cuda to the command. All runs last 2000 epochs and use the cosine schedule, except L-BFGS, damped Newton
-and the Fisher-scoring check, whose step lengths are set by a line search or by the analysis (constant schedule).
+margin, ablation_grid, lr_sweep, gff_grid, final_gff, final_gff_grid, lbfgs32, final_minibatch and
+final_minibatch_eps. The lane tells jobqueue.py where to run a job; it appends --device cpu or --device cuda to the
+command. All runs last 2000 epochs and use the cosine schedule, except L-BFGS, damped Newton and the Fisher-scoring
+check, whose step lengths are set by a line search or by the analysis (constant schedule).
 
 usage: python experiments/make_jobs.py teacher|gff|minibatch|all [--root runs] [--cpu_only]
        python experiments/jobqueue.py runs/jobs_teacher.txt K C [GPU list]
@@ -142,6 +143,9 @@ def wave_gff(J):
             for m, lrs in grid.items():
                 for lr in lrs:
                     J.gff(stage, d, 32, r, m, lr, 'gpu')
+    for d, r in GFF32:                        # L-BFGS on 32 x 32 patches: the settings of the 16 x 16 runs (CPU)
+        for lr in (0.1, 1.0, 10.0):
+            J.gff('lbfgs32', d, 32, r, 'lbfgs_bt', lr, 'cpu', sched='const')
     for d in ('cifar10', 'svhn'):
         for m in ABL:
             for lr in LRS11:

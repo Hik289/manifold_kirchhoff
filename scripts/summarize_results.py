@@ -4,7 +4,8 @@ The tables are produced by the table scripts of the paper (analysis/make_results
 make_ablation.py, make_appendix_tables.py), which write LaTeX rows to analysis/output/tables; this script runs them
 and prints their rows as plain-text or Markdown tables:
 
-  gff        image patches (tab:gff): test NLL (nats per pixel) and inpainting error (%), exact and minibatch gradients
+  gff        image patches (tab:gff-all, tab:gff-mb): test NLL (nats per pixel) and inpainting error (%), exact and
+             minibatch gradients
   robust     planted models (tab:robust): failed runs and runs below a suboptimality of 1e-6 over the step-size grid
   teacher    planted models (tab:teacher-all): final suboptimality of every method at its best step size
   ablation   ablations of Ohm (tab:ablation)
@@ -99,7 +100,9 @@ def plain(cell, md):
     s = _replace_cmd(s, 'best', lambda x: f'**{x}**' if md else x)
     s = _replace_cmd(s, 'textbf', lambda x: f'**{x}**' if md else x)
     s = _replace_cmd(s, 'textit', lambda x: f'*{x}*' if md else x)
-    s = _replace_cmd(s, 'failval', lambda x: x)
+    # a number in red is the value of a run that failed, at its last evaluation: shown as a cross (failed), as before
+    # such values were shown; red words and counts ('left K', '37/88') stay as they are
+    s = _replace_cmd(s, 'failval', lambda x: '\u00d7' if NUMERIC.fullmatch(x.replace('\\textminus', '-')) else x)
     s = re.sub(r'_\{(\d+)\}', lambda m: m.group(1).translate(SUB), s)
     for a, b in (('\\times', '\u00d7'), ('\\cdot', '\u00b7'), ('\\Kc', 'K'), ('\\ge', '\u2265'),
                  ('\\textminus', '-'), ('\\our{}', 'Ohm'), ('\\%', '%'), ('--', '\u2013'),
@@ -137,8 +140,9 @@ def table(head, rows, md, align=None):
 
 
 def gff_tables(tables, md):
-    """two tables (test NLL, inpainting error), each with the exact-gradient and the minibatch block; the test NLL
-    rows are those of tab:gff, the inpainting rows those of tab:gff-inpaint"""
+    """two tables (test NLL, inpainting error), each with the exact-gradient block (tab:gff-all) and the minibatch
+    block (tab:gff-mb, which has no L-BFGS column: a dash); the test NLL rows are those of the test-NLL blocks, the
+    inpainting rows those of the inpainting blocks"""
     out = {}
     blocks = ('exact gradients, 2000 iterations', 'minibatches of 4000 patches, 2000 epochs')
     files = {'GFF_NLL': ('gff_table_rows.tex', 'mb_block_rows.tex'),
@@ -152,9 +156,12 @@ def gff_tables(tables, md):
             data = ''
             for cells in rows_of(path):
                 data = plain(cells[0], md) or data
-                patch, radius = plain(cells[1], md).split(',')
-                rows.append([DS_LONG.get(data, data), title, f'{patch.strip()}, {radius.strip()}'] +
-                            [plain(c, md) for c in cells[2:8]])
+                patch, radius = plain(cells[1], md).split(',')           # patch p x p and radius r -> 'p, r'
+                config = patch.split('\u00d7')[0].strip() + ', ' + radius.replace('r=', '').strip()
+                vals = [plain(c, md) for c in cells[2:]]
+                if len(vals) == len(GFF_METHODS) - 1:                     # minibatches: L-BFGS not run
+                    vals.insert(GFF_METHODS.index('L-BFGS'), '\u2013')
+                rows.append([DS_LONG.get(data, data), title, config] + vals)
         head = ['Data', 'Gradients', 'p, r'] + GFF_METHODS
         out[name] = table(head, rows, md, align=[':--', ':--', ':--'] + ['--:'] * 6)
     return out
@@ -168,6 +175,11 @@ def robust_table(tables, md):
     return {'ROBUST': table(['Method', 'Failed', 'Below 10\u207b\u2076'], rows, md)}    # 176 runs each
 
 
+def _floor(v):
+    """'0' (zero to machine precision in the tables of the paper) as the bound '<10^-14' that it stands for"""
+    return {'0': '<10\u207b\u00b9\u2074', '**0**': '**<10\u207b\u00b9\u2074**'}.get(v, v)
+
+
 def teacher_table(tables, md):
     """tab:teacher-all, with the group rows of the table (kind of planted model) turned into a column"""
     rows, model = [], ''
@@ -176,7 +188,7 @@ def teacher_table(tables, md):
             title = plain(cells[0], False)
             model = MODEL.get(title, title)
             continue
-        rows.append([plain(cells[0], md), model] + [plain(c, md) for c in cells[1:]])
+        rows.append([plain(cells[0], md), model] + [_floor(plain(c, md)) for c in cells[1:]])
     return {'TEACHER': table(['Graph', 'Model'] + TEACHER_METHODS, rows, md,
                              align=[':--', ':--'] + ['--:'] * len(TEACHER_METHODS))}
 
@@ -204,7 +216,7 @@ def main():
               'GFF_INPAINT': 'Image patches: inpainting error (%) on a random half of the pixels',
               'ROBUST': 'Planted models: all runs of the Adam-type methods over eleven step sizes (1e-3 to 100)',
               'TEACHER': 'Planted models: final suboptimality at the best of eleven step sizes',
-              'ABLATION': 'Ablations of Ohm (log10 suboptimality / test NLL; changes from the first column)'}
+              'ABLATION': 'Ablations of Ohm (final suboptimality / test NLL of every variant at its best step size)'}
     for k in a.only:
         out.update(makers[k](tables, a.markdown))
     for name, text in out.items():

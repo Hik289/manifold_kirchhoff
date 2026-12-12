@@ -1,18 +1,18 @@
 """Generate LaTeX macros and table rows from the results (results/, read through runstore.py).
 Writes analysis/output/tables/results_macros.tex (numbers quoted in the text), gff_table_rows.tex and gff_inp_rows.tex
-(exact-gradient blocks of tab:gff and tab:gff-inpaint), teacher_table_rows.tex (tab:teacher-all) and
+(the test-NLL and inpainting blocks of tab:gff-all, exact gradients), teacher_table_rows.tex (tab:teacher-all) and
 teacher_robust_rows.tex (tab:robust). Cells are formatted by the helpers of results_lib (text-mode numbers with a
 typographic minus, padded so that decimal points line up, one tie rule for bold)."""
 import os, math, glob, json
 from results_lib import (load_teacher, load_gff, rel_gain, BASELINES, DATA, SIGNED, NA, LEFT, sci, sci_key, ties,
                          bold, gff_cells, gff_config, gff_split, count_pct, mnum, tex_rows, _ph, _fin, GFF_COLS,
-                         GFF_FMT)
+                         GFF_FMT, failed_record)
 import runstore as RS
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SD = RS.table_dir()
 DS_NAME = {'cifar10': 'CIFAR-10', 'svhn': 'SVHN', 'fmnist': 'Fashion-MNIST', 'mnist': 'MNIST'}
-TABLE_DS = dict(DS_NAME, fmnist='F-MNIST')     # row labels of the one-column tables tab:gff, tab:gff-inpaint
+TABLE_DS = dict(DS_NAME, fmnist='F-MNIST')     # row labels of the image-patch tables tab:gff-all, tab:gff-mb
 # row labels: digits in text mode like the cells (graph symbols such as K_30 stay in math)
 GRAPH_NAME = {'ieee57': 'IEEE 57-bus', 'ieee118': 'IEEE 118-bus', 'ieee300': 'IEEE 300-bus', 'lesmis': r"Les Mis\'erables",
               'karate': 'Karate club', 'grid20': 'Grid 20$\\times$20', 'knn10': '10-NN graph', 'complete30': '$K_{30}$',
@@ -83,15 +83,18 @@ def robustness(macros):
 
 
 def gff_record(row, col):
-    """record of one column of tab:gff: None (not run), 'fail' (every step size left the cone) or the run selected
-    by the final training NLL; 'nonneg' is the better (by training NLL) of Adam on log-weights and with clamping."""
+    """record of one column of tab:gff-all: None (not run), the run selected by the final training NLL, or, when
+    every step size failed, the failed_record of the last evaluation before the failure (test NLL only); 'nonneg' is
+    the better (by training NLL) of Adam on log-weights and with clamping."""
+    def rec(r):
+        return failed_record(r['test']) if r['diverged'] else r
     if col == 'nonneg':
         have = [m for m in ('logadam', 'adam_clamp') if m in row]
         ok = [row[m] for m in have if not row[m]['diverged']]
-        return min(ok, key=lambda r: r['train']) if ok else ('fail' if have else None)
+        return min(ok, key=lambda r: r['train']) if ok else (rec(row[have[0]]) if have else None)
     if col not in row:
         return None
-    return 'fail' if row[col]['diverged'] else row[col]
+    return rec(row[col])
 
 
 PATCHES = os.path.join(os.environ.get('KIRCH_DATA') or os.path.join(ROOT, 'data'), 'cache',
@@ -152,7 +155,7 @@ def main():
     macros = []
     teacher_tables(load_teacher())
     robustness(macros)
-    # ---------------- image patches, exact gradients (tab:gff, upper block)
+    # ---------------- image patches, exact gradients (tab:gff-all)
     G = load_gff()
     rows = []; gnl = []; inp = []; last = None
     for key in GFF_ORDER:
@@ -175,7 +178,7 @@ def main():
         ion = row.get('ours_ng', {}).get('inpaint_random') or float('nan')
         inp.append((ds, p, r, rel_gain(io, ib), rel_gain(ion, ib)))
     rows = tex_rows(rows, GFF_FMT)          # the fixed column formats shared with the minibatch block
-    nll_rows, inp_rows = gff_split(rows)    # test NLL: tab:gff (main text); inpainting: tab:gff-inpaint (appendix)
+    nll_rows, inp_rows = gff_split(rows)    # the test-NLL and the inpainting block of tab:gff-all
     open(os.path.join(SD, 'gff_table_rows.tex'), 'w').write('\n'.join(nll_rows) + '\n')
     open(os.path.join(SD, 'gff_inp_rows.tex'), 'w').write('\n'.join(inp_rows) + '\n')
     dense = [x for x in gnl if math.isfinite(x[3])]

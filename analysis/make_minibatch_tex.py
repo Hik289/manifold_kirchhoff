@@ -1,19 +1,21 @@
 """Tables and macros of the stochastic-gradient (minibatch) wave of Gaussian free fields.
 Writes analysis/output/tables/mb_grid_rows.tex   (appendix: test NLL of every method at every step size),
-       analysis/output/tables/mb_block_rows.tex  (main text: minibatch block of tab:gff, test NLL),
-       analysis/output/tables/mb_inp_rows.tex    (appendix: minibatch block of tab:gff-inpaint, inpainting error),
+       analysis/output/tables/mb_block_rows.tex  (appendix: test-NLL block of tab:gff-mb),
+       analysis/output/tables/mb_inp_rows.tex    (appendix: inpainting block of tab:gff-mb),
        analysis/output/tables/mb_ablation_rows.tex (appendix: ablations on SVHN, r=3),
        analysis/output/tables/mb_macros.tex      (numbers quoted in the text).
-Step size of every method: the one with the lowest final training NLL on the full training set.
+Step size of every method: the one with the lowest final training NLL on the full training set. A method that
+failed at every step size shows, in red, the values at the last evaluation before the failure (minibatch_lib).
 All 210 runs of the wave are complete (six problems x five first-order methods x six step sizes, Ohm-N at
 its one step size, and the four ablation variants on SVHN, r = 3). As a safeguard against a partial fetch, the block
-of tab:gff reports a method only if its step-size grid is complete (missing cells '--'), and the appendix grids
+of tab:gff-mb reports a method only if its step-size grid is complete (missing cells '--'), and the appendix grids
 bold the selected step size of complete grids only. Cells use the helpers of results_lib (text-mode numbers, one
 alignment rule over whole columns, one tie rule); the macros quoted in running text use results_lib.mnum (math mode,
 like the decimals of the text)."""
 import os, math
 import minibatch_lib as M
-from results_lib import NA, FAIL, Num, num, mnum, auto_dec, tex_rows, gff_cells, gff_config, gff_split, GFF_FMT
+from results_lib import (NA, Num, num, mnum, auto_dec, tex_rows, gff_cells, gff_config, gff_split, MB_COLS, MB_FMT,
+                         failed_record, is_ok)
 import runstore as RS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -25,8 +27,8 @@ LRS = [0.03, 0.1, 0.3, 1.0, 3.0, 10.0]
 NG_LR = 2.0                       # Ohm-N: the Fisher-scoring step size
 TEXNAME = {'adam': 'Adam', 'adam_clamp': 'Adam + clamping', 'adam_bt': 'Adam + backtracking',
            'logadam': 'Adam on log-weights', 'kadam_d': r'\our{}', 'ours_ng': r'\our{}-N'}
-ABLNAME = {'kadam_d': r'\our{} ($\rho={}$0.5)', 'ours_e': 'Moments in edge units',
-           'kadam_rho0.25': r'Trust radius $\rho={}$0.25', 'kadam_rho0.9': r'Trust radius $\rho={}$0.9',
+ABLNAME = {'kadam_d': r'\our{}', 'ours_e': 'Edge-unit moments',
+           'kadam_rho0.25': r'$\rho=0.25$', 'kadam_rho0.9': r'$\rho=0.9$',
            'kadam_rho1e9': 'No trust region'}
 
 
@@ -37,12 +39,13 @@ def complete(runs, key, meth):
 
 
 def selected(runs, best, key, meth):
-    """the run of a complete grid selected by the final training NLL; 'fail' if every step size failed; None if
-    the grid is not complete"""
+    """the run of a complete grid selected by the final training NLL; if every step size failed, the failed_record
+    of the values at the last evaluation of the step size selected by the training NLL there; None if the grid is
+    not complete"""
     if not complete(runs, key, meth):
         return None
     r = best[key][meth]
-    return 'fail' if r['failed'] else r
+    return failed_record(r['last_test'], r['last_inpaint_random'], r['last_train']) if r['failed'] else r
 
 
 def grid_dec(x):
@@ -51,12 +54,14 @@ def grid_dec(x):
 
 
 def run_cell(r, sel):
-    """cell of one run of a step-size grid: FAIL if it failed, else its test NLL (Num, grid_dec decimals), bold if
-    it is the selected run sel; NA if the run is missing"""
+    """cell of one run of a step-size grid: its test NLL (Num, grid_dec decimals), bold if it is the selected run
+    sel; a failed run: in red, its test NLL at the last evaluation before the failure; NA if the run is missing or
+    failed before its first evaluation"""
     if r is None:
         return NA
     if r['failed']:
-        return FAIL
+        v = r.get('last_test')
+        return Num(v, grid_dec(v), fail=True) if v is not None and math.isfinite(v) else NA
     return Num(r['test'], grid_dec(r['test']), bold=r is sel)
 
 
@@ -82,7 +87,7 @@ def grid_rows(runs, best):
             pre = r'\rowcolor{oursbg}' if meth in ('kadam_d', 'ours_ng') else ''
             if meth == 'ours_ng':
                 r = row.get(NG_LR)
-                t = (FAIL if r['failed'] else num(r['test'], 2)) if r else NA
+                t = (r'\failval{' + num(r['last_test'], 2) + '}' if r['failed'] else num(r['test'], 2)) if r else NA
                 rows.append(pre + TEXNAME[meth] + r' & \multicolumn{6}{c}{' + t +
                             r' at the Fisher-scoring step size $\eta=2$}' + f' & {nf}/{len(row)}' + r' \\')
                 continue
@@ -94,11 +99,10 @@ def grid_rows(runs, best):
 
 
 def block_rows(runs, best):
-    """Rows of the minibatch block of tab:gff, with the columns of the exact-gradient block: test NLL and inpainting
-    error of w>=0 (the better of the complete grids of Adam on log-weights and with clamping), Adam, Adam+bt,
-    L-BFGS (not applicable: its line search needs exact objective values), Ohm, Ohm-N, in the
-    fixed column formats of tab:gff (results_lib.GFF_FMT). A problem appears once the grid of Ohm is
-    complete."""
+    """Rows of tab:gff-mb (results_lib.MB_COLS; L-BFGS is not run: its line search needs exact objective values):
+    test NLL and inpainting error of w>=0 (the better of the complete grids of Adam on log-weights and with clamping),
+    Adam, Adam+bt, Ohm, Ohm-N, in the fixed column formats results_lib.MB_FMT. A problem appears
+    once the grid of Ohm is complete."""
     rows = []
     last = None
     for key in PROBLEMS:
@@ -106,16 +110,17 @@ def block_rows(runs, best):
             continue
         ds, rad = key
         nn = [selected(runs, best, key, m) for m in ('logadam', 'adam_clamp')]
-        ok = [r for r in nn if isinstance(r, dict)]
-        recs = {'nonneg': min(ok, key=lambda r: r['train']) if ok else ('fail' if 'fail' in nn else None),
-                'lbfgs_bt': None}
+        ok = [r for r in nn if is_ok(r)]
+        fl = [r for r in nn if isinstance(r, dict) and r.get('failed')]
+        recs = {'nonneg': min(ok, key=lambda r: r['train']) if ok else (min(fl, key=lambda r: r['train']) if fl
+                                                                         else None)}
         for m in ('adam', 'adam_bt', 'kadam_d', 'ours_ng'):
             recs[m] = selected(runs, best, key, m)
         name = dict(DSNAME, fmnist='F-MNIST')[ds] if ds != last else ''
         last = ds
-        rows.append([name, gff_config(16, rad)] + gff_cells(recs))
-    lines = tex_rows(rows, GFF_FMT)
-    nll, inp = gff_split(lines)       # test NLL: tab:gff (main text); inpainting: tab:gff-inpaint (appendix)
+        rows.append([name, gff_config(16, rad)] + gff_cells(recs, MB_COLS))
+    lines = tex_rows(rows, MB_FMT)
+    nll, inp = gff_split(lines, MB_COLS)       # the test-NLL and the inpainting block of tab:gff-mb
     open(os.path.join(SD, 'mb_block_rows.tex'), 'w').write('\n'.join(nll) + '\n')
     open(os.path.join(SD, 'mb_inp_rows.tex'), 'w').write('\n'.join(inp) + '\n')
     return lines
@@ -132,7 +137,7 @@ def nonneg_radius_check(runs, best):
         sel = {}
         for rad in (2.0, 3.0):
             nn = [selected(runs, best, (ds, rad), m) for m in ('logadam', 'adam_clamp')]
-            ok = [r for r in nn if isinstance(r, dict)]
+            ok = [r for r in nn if is_ok(r)]
             sel[rad] = min(ok, key=lambda r: r['train']) if ok else None
         if sel[2.0] is None or sel[3.0] is None:
             continue
@@ -243,8 +248,8 @@ def main():
     # caption of tab:gff: Ohm-N against the best test NLL of each row of the minibatch block (exact values)
     for key in PROBLEMS:
         sel = {m: selected(runs, best, key, m) for m in M.METHODS}
-        tests = [r['test'] for r in sel.values() if isinstance(r, dict)]
-        if isinstance(sel['ours_ng'], dict) and tests:
+        tests = [r['test'] for r in sel.values() if is_ok(r)]
+        if is_ok(sel['ours_ng']) and tests:
             print('minibatch', key, f"Ohm-N test NLL minus the best of the row: {sel['ours_ng']['test'] - min(tests):.5f}")
 
 

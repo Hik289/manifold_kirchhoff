@@ -20,7 +20,9 @@ Two sources are supported.
   planted model's (the only points the scripts read from such runs); the record then has curve_complete=False.
   The edge list of an image-patch run with kept weights is rebuilt from the pixel graph (ohm.pixel_graph).
   Failed runs carry the flag left_cone, computed from the run file by results_lib.left_cone when the results were
-  collected. DATA is the prefix '<results>', so that paths look like '<results>/teacher_grid/runs/<name>.json';
+  collected; failed image-patch runs with inpainting errors at their last evaluation (the record's last_valid, see
+  minibatch_lib) keep them in the columns last_inpaint_random and last_inpaint_block, from which load() rebuilds
+  last_valid. DATA is the prefix '<results>', so that paths look like '<results>/teacher_grid/runs/<name>.json';
   '<results>/mechanism.json' and '<results>/bench_cost.json' are read from results/ itself.
 * Raw run files: with KIRCH_RAW_RUNS=<runs>, DATA is that folder and glob, load and exists are glob.glob, json.load
   and os.path.exists, so that the scripts read the run files of a reproduction directly (scripts/collect_results.py
@@ -53,12 +55,12 @@ TEACHER_COLS = ['stage', 'name', 'graph', 'teacher', 'task', 'method', 'lr', 'sc
                 'cap_hits', 'backtracks', 'seconds']
 GFF_COLS = ['stage', 'name', 'data', 'patch', 'radius', 'batch', 'method', 'lr', 'sched', 'epochs', 'ntrain', 'ntest',
             'n', 'm', 'last_epoch', 'last_train', 'last_test', 'last_neg', 'inpaint_random', 'inpaint_block',
-            'diverged', 'left_cone', 'status', 'seconds']
+            'last_inpaint_random', 'last_inpaint_block', 'diverged', 'left_cone', 'status', 'seconds']
 INT = {'epochs', 'signals', 'n', 'm', 'neg', 'final_epoch', 'last_epoch', 'cap_hits', 'backtracks', 'patch', 'batch',
        'ntrain', 'ntest', 'hit'}
 FLOAT = {'lr', 'lam_min_rel', 'initial_train', 'fstar_teacher', 'final_train', 'final_test', 'final_werr',
          'final_thompson', 'hit_train', 'seconds', 'radius', 'last_train', 'last_test', 'last_neg', 'inpaint_random',
-         'inpaint_block'}
+         'inpaint_block', 'last_inpaint_random', 'last_inpaint_block'}
 BOOL = {'diverged', 'left_cone', 'save_w'}
 
 _cache = {}
@@ -172,6 +174,9 @@ def record(fam, row):
         for k in ('inpaint_random', 'inpaint_block'):
             if row[k] is not None:
                 rec[k] = row[k]
+        lv = {k: row.get('last_' + k) for k in ('inpaint_random', 'inpaint_block')}
+        if any(v is not None for v in lv.values()):     # a failed run: the values at its last evaluation
+            rec['last_valid'] = dict(epoch=row['last_epoch'], **lv)
     has_last = last['epoch'] is not None
     last = {k: v for k, v in last.items() if v is not None}
     curve = _family_json(fam, 'curves.json').get(run)
