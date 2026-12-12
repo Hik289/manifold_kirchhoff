@@ -1,0 +1,154 @@
+{
+ "barbell": {
+  "4": {
+   "log": {
+    "iterations": 39,
+    "kappa": 8.000000000000005
+   },
+   "frame": {
+    "iterations": 19,
+    "kappa": 4.000000000000003
+   },
+   "kirchhoff": {
+    "iterations": 3,
+    "kappa": 1.0
+   }
+  },
+  "6": {
+   "log": {
+    "iterations": 75,
+    "kappa": 18.00000000000003
+   },
+   "frame": {
+    "iterations": 25,
+    "kappa": 6.000000000000015
+   },
+   "kirchhoff": {
+    "iterations": 3,
+    "kappa": 1.0
+   }
+  },
+  "8": {
+   "log": {
+    "iterations": 123,
+    "kappa": 32.00000000000004
+   },
+   "frame": {
+    "iterations": 31,
+    "kappa": 8.000000000000028
+   },
+   "kirchhoff": {
+    "iterations": 3,
+    "kappa": 1.0
+   }
+  },
+  "12": {
+   "log": {
+    "iterations": 272,
+    "kappa": 72.00000000001012
+   },
+   "frame": {
+    "iterations": 45,
+    "kappa": 12.000000000000124
+   },
+   "kirchhoff": {
+    "iterations": 2,
+    "kappa": 1.0
+   }
+  },
+  "16": {
+   "log": {
+    "iterations": 466,
+    "kappa": 128.00000000000253
+   },
+   "frame": {
+    "iterations": 57,
+    "kappa": 16.000000000001144
+   },
+   "kirchhoff": {
+    "iterations": 2,
+    "kappa": 1.0
+   }
+  },
+  "24": {
+   "log": {
+    "iterations": 991,
+    "kappa": 288.000000000368
+   },
+   "frame": {
+    "iterations": 83,
+    "kappa": 24.000000000001656
+   },
+   "kirchhoff": {
+    "iterations": 2,
+    "kappa": 1.0
+   }
+  },
+  "32": {
+   "log": {
+    "iterations": 1721,
+    "kappa": 512.0000000000488
+   },
+   "frame": {
+    "iterations": 107,
+    "kappa": 32.00000000000905
+   },
+   "kirchhoff": {
+    "iterations": 3,
+    "kappa": 1.0
+   }
+  }
+ },
+ "range": {
+  "10": {
+   "raw": 127,
+   "frame": 24
+  },
+  "100": {
+   "raw": 1701,
+   "frame": 49
+  },
+  "1000": {
+   "raw": 18368,
+   "frame": 74
+  },
+  "10000": {
+   "raw": 188000,
+   "frame": 98
+  },
+  "100000": {
+   "raw": 1893676,
+   "frame": 123
+  },
+  "1000000": {
+   "raw": 18980000,
+   "frame": 148
+  }
+ },
+ "spectral": {
+  "kadam_d_lr1.0": [
+   0.544759589014892,
+   1.480123254217974
+  ],
+  "kadam_d_lr3.0": [
+   0.5381728462710063,
+   1.482868585798067
+  ],
+  "kadam_d_lr10.0": [
+   0.5381728462687213,
+   1.4828685858619857
+  ],
+  "kadam_rho1e9_lr1.0": [
+   0.0024833422364611835,
+   16.64504330591834
+  ],
+  "kadam_rho1e9_lr3.0": [
+   0.0014676089539840398,
+   82.0182652443472
+  ],
+  "kadam_rho1e9_lr10.0": [
+   8.188030185917071e-05,
+   134.99019055478828
+  ]
+ }
+}

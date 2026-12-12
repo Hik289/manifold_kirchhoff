@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: If you use this repository, please cite it using the metadata below.
+title: 'Ohm: Stable Adaptive Optimization of Signed Graph Laplacians'
+type: software
+authors:
+- name: Ohm Contributors
+license: MIT
+keywords:
+- adaptive optimization
+- Gaussian graphical models
+- graph Laplacian
+- effective resistance
+- signed graphs
+preferred-citation:
+  type: conference-paper
+  title: 'Ohm: Stable Adaptive Optimization of Signed Graph Laplacians'
+  authors:
+  - name: Ohm Contributors
+  collection-title: International Conference on Machine Learning (ICML)
+  year: 2027
