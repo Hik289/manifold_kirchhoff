@@ -21,9 +21,9 @@
 > caps every step with a spectral trust region, so that every iterate is a valid model.
 
 <p align="center">
-  <img src="assets/ohm_overview.png" width="96%" alt="Overview of Ohm: the signs learned from image patches as a stencil; the Kirchhoff cone of a triangle, a round cone containing the nonnegative weights, with the paths of Adam, Adam on log-weights and Ohm in its slice; and one Ohm step in three stages with its spectral guarantee">
+  <img src="assets/ohm_overview.png" width="96%" alt="Overview of Ohm: signed weights learned from image patches; the Kirchhoff cone of a triangle with the paths of Adam, Adam on log-weights and Ohm; and one Ohm step in three stages with its spectral guarantee">
 </p>
-<p align="center"><sub><b>Figure 1.</b> (a) Signs learned from image patches: a pixel attracts its side neighbours and repels the pixels two steps away. (b) The valid weights of a triangle form the Kirchhoff cone 𝒦, a round cone that contains the nonnegative weights (the inscribed pyramid); the paths are drawn in its slice w₁ + w₂ + w₃ = 1. Toward a planted w⋆ with a negative edge, Adam leaves 𝒦, Adam on log-weights stops at w₃ = 0, and Ohm reaches w⋆ inside trust regions that shrink near the boundary. (c) One step of Ohm.</sub></p>
+<p align="center"><sub><b>Figure 1.</b> (a) Signs learned from image patches: a pixel attracts its side neighbours and repels the pixels two steps away. (b) Edge weights of a triangle in the plane w₁ + w₂ + w₃ = 1: the valid weights form the Kirchhoff cone 𝒦 (the disk), which contains the nonnegative weights (the inscribed triangle). Toward a planted model with a negative edge, Adam leaves 𝒦, Adam on log-weights stops at w₃ = 0, and Ohm reaches it inside trust regions that shrink near the boundary. (c) One step of Ohm.</sub></p>
 
 ## 📌 At A Glance
 
