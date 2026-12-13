@@ -30,31 +30,31 @@
 
 | Question | Answer |
 | :-- | :-- |
-| **What&nbsp;does&nbsp;Ohm&nbsp;optimize?** | The signed edge weights $`w`$ of a graph Laplacian $`L(w)=\sum_e w_e\,b_eb_e^\top`$, under any differentiable objective. The model is valid only on the *Kirchhoff cone* $`\mathcal K=\{w : L(w)\succ 0 \text{ on } \mathbf 1^\perp\}`$, and how negative one weight may be depends on all the others. |
+| **What&nbsp;does&nbsp;Ohm&nbsp;optimize?** | The signed edge weights $`w`$ of a graph Laplacian $`L(w)=\sum_e w_e\,b_eb_e^\top`$, under any differentiable objective. The model is valid only on the *Kirchhoff cone* $`𝒦=\{w : L(w)\succ 0 \text{ on } 𝟏^\perp\}`$, and how negative one weight may be depends on all the others. |
 | **How&nbsp;does&nbsp;it&nbsp;work?** | **Ohm** runs Adam in units of each edge's effective resistance and caps every step with a spectral trust region. **Ohm-N** is Fisher scoring with the same trust region. |
-| **What&nbsp;is&nbsp;guaranteed?** | Every iterate lies in $`\mathcal K`$, for every step size and every gradient, exact or stochastic. |
+| **What&nbsp;is&nbsp;guaranteed?** | Every iterate lies in $`𝒦`$, for every step size and every gradient, exact or stochastic. |
 | **What&nbsp;does&nbsp;a&nbsp;step&nbsp;cost?** | One Cholesky factorization of the Laplacian, about as much as two Adam steps on the graphs of the paper. |
 | **How&nbsp;do&nbsp;I&nbsp;check&nbsp;it?** | `python -m pytest tests -q` takes a few seconds on a CPU, and the result tables need no data and no GPU. |
 
 ## 🧩 Method
 
 On a connected graph with $`n`$ nodes and $`m`$ edges, a Laplacian Gaussian graphical model has the density
-$`p_w(z)\propto\exp(-\tfrac12 z^\top L(w)\,z)`$ on $`\mathbf 1^\perp`$. A positive weight couples two nodes
+$`p_w(z)\propto\exp(-\tfrac12 z^\top L(w)\,z)`$ on $`𝟏^\perp`$. A positive weight couples two nodes
 attractively and a negative weight repulsively, and with signed weights the model is valid exactly on the Kirchhoff
-cone $`\mathcal K`$.
+cone $`𝒦`$.
 
-The cone has the barrier $`-\log\det(L(w)+\mathbf 1\mathbf 1^\top/n)`$, whose gradient is minus the vector of
+The cone has the barrier $`-\log\det(L(w)+𝟏𝟏^\top\text{/}n)`$, whose gradient is minus the vector of
 **effective resistances** $`R_e(w)=b_e^\top L(w)^{+}b_e`$. Ohm therefore measures every edge in units of its effective
 resistance, runs Adam in these units, and caps every step in the Hessian norm of the barrier, the *Kirchhoff metric*
-$`\lVert x\rVert_w^2=x^\top H(w)\,x=\operatorname{tr}\bigl((L(w)^{+}L(x))^2\bigr)`$. From the gradient $`g_t`$ of
+$`\lVert x\rVert_w^2=x^\top H(w)\,x=\mathrm{tr}\bigl((L(w)^{+}L(x))^2\bigr)`$. From the gradient $`g_t`$ of
 any objective, one step reads
 
 ```math
 \begin{aligned}
-\gamma_t &= g_t / R(w_t) && \text{gradient in resistance units}\\
+\gamma_t &= g_t\text{/}R(w_t) && \text{gradient in resistance units}\\
 m_t &= \beta_1 m_{t-1}+(1-\beta_1)\,\gamma_t, \qquad v_t=\beta_2 v_{t-1}+(1-\beta_2)\,\gamma_t^2 && \text{Adam moments}\\
 x_t &= -\eta_t\,\frac{\hat m_t}{R(w_t)\circ\bigl(\sqrt{\hat v_t}+\epsilon\bigr)} && \text{Adam step, back in edge units}\\
-w_{t+1} &= w_t+\min\bigl(1,\,\rho/\lVert x_t\rVert_{w_t}\bigr)\,x_t && \text{spectral trust region}
+w_{t+1} &= w_t+\min\bigl(1,\,\rho\text{/}\lVert x_t\rVert_{w_t}\bigr)\,x_t && \text{spectral trust region}
 \end{aligned}
 ```
 
@@ -65,7 +65,7 @@ $`\rho=0.5`$ as the only new hyperparameter. The cap makes every step a spectral
 (1-\rho)\,L(w_t)\;\preceq\;L(w_{t+1})\;\preceq\;(1+\rho)\,L(w_t),
 ```
 
-for every step size and every gradient, so the iterates never leave $`\mathcal K`$. On a tree, Ohm is exactly Adam on
+for every step size and every gradient, so the iterates never leave $`𝒦`$. On a tree, Ohm is exactly Adam on
 log-weights; on graphs with cycles, it also represents negative weights and accounts for how the edges are coupled.
 **Ohm-N** replaces the diagonal rescaling by the full Kirchhoff metric $`H(w)`$; for the likelihood it is Fisher
 scoring with the same trust region and needs no line search.
@@ -74,19 +74,19 @@ scoring with the same trust region and needs no line search.
 
 | Result | Statement |
 | :-- | :-- |
-| **Validity** | Every iterate lies in $`\mathcal K`$, for every step size and every gradient. |
-| **Conditioning** | On two $`k`$-node cliques joined by a bridge, the condition number at the optimum is $`k^2/2`$ in log-weights, $`k`$ in resistance units and $`1`$ in the Kirchhoff metric. |
-| **Dynamic&nbsp;range** | On a tree whose weights span a ratio $`r_w`$, sign descent needs $`\Omega(r_w/\varepsilon)`$ steps on raw weights and $`O(\log r_w/\varepsilon)`$ in resistance units. |
-| **Stationarity** | $`\frac1T\sum_{t\le T}\mathbb E\,\lVert\nabla f(w_t)/R(w_t)\rVert_2^2=O(m\log T/\sqrt T)`$, the rate of Adam. |
+| **Validity** | Every iterate lies in $`𝒦`$, for every step size and every gradient. |
+| **Conditioning** | On two $`k`$-node cliques joined by a bridge, the condition number at the optimum is $`k^2\text{/}2`$ in log-weights, $`k`$ in resistance units and $`1`$ in the Kirchhoff metric. |
+| **Dynamic&nbsp;range** | On a tree whose weights span a ratio $`r_w`$, sign descent needs $`\Omega(r_w\text{/}\varepsilon)`$ steps on raw weights and $`O(\log\,r_w\text{/}\varepsilon)`$ in resistance units. |
+| **Stationarity** | $`\frac1T\sum_{t\le T}𝔼\,\lVert\nabla f(w_t)\text{/}R(w_t)\rVert_2^2=O(m\,\log\,T\text{/}\sqrt T)`$, the rate of Adam. |
 | **Statistics** | The Fisher information of the Gaussian model is $`\tfrac12 H(w)`$, so the Kirchhoff metric measures distances in units of statistical accuracy. |
-| **Fisher&nbsp;scoring** | For $`\rho\le 1/3`$, Ohm-N shortens at most $`6\,(f(w_0)-f(\hat w))/\rho^2`$ of its steps and then converges quadratically. |
+| **Fisher&nbsp;scoring** | For $`\rho\le 1\text{/}3`$, Ohm-N shortens at most $`6\,(f(w_0)-f(\hat w))\text{/}\rho^2`$ of its steps and then converges quadratically. |
 
 ## 📊 Main Results
 
 **Every step size is safe.** We plant weights on sixteen graphs (two IEEE power grids with their real line
 susceptances, and positive and signed weights on social networks, a grid, a nearest-neighbour graph, a complete graph
 and a barbell) and run each Adam-type method at eleven step sizes from $`10^{-3}`$ to $`10^{2}`$. A run fails when an
-iterate leaves $`\mathcal K`$ or the objective diverges, and it is accurate when its final suboptimality per node is
+iterate leaves $`𝒦`$ or the objective diverges, and it is accurate when its final suboptimality per node is
 below $`10^{-6}`$.
 
 | Method | Failed runs | Accurate runs |
@@ -98,7 +98,7 @@ below $`10^{-6}`$.
 | **Ohm** | **0 (0%)** | **62** |
 
 We found that Adam on raw weights fails in 103 of its 176 runs and Ohm in none. This is what the theory predicts: once
-the step size exceeds the room $`1/R_e`$ of an edge, one Adam step can leave the cone, whereas every step of Ohm changes
+the step size exceeds the room $`1\text{/}R_e`$ of an edge, one Adam step can leave the cone, whereas every step of Ohm changes
 the Laplacian by at most a factor $`1\pm\rho`$. Backtracking never fails either, but its halved steps shrink to the
 room of the most constrained edge.
 
