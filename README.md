@@ -21,9 +21,9 @@
 > caps every step with a spectral trust region, so that every iterate is a valid model.
 
 <p align="center">
-  <img src="assets/ohm_overview.png" width="96%" alt="Overview of Ohm: one step in four stages on a curved sheet (scale the gradient by the effective resistances, apply Adam, return to edge units, cap the step in its Dikin ellipsoid), and successive steps inside their Dikin ellipsoids with the spectral guarantee">
+  <img src="assets/ohm_overview.png" width="96%" alt="Overview of Ohm: one step in four stages on a curved sheet (frame the gradient, Adam in resistance units, back to edge units, spectral trust region), and successive Ohm steps inside their local Dikin ellipsoids with the spectral guarantee">
 </p>
-<p align="center"><sub><b>Figure 1.</b> The sheet sketches the Kirchhoff cone 𝒦 with its Kirchhoff metric H. Top: one step of Ohm at wₜ. Ohm divides the gradient by the effective resistances Rₜ, runs Adam in these units, divides the Adam step by Rₜ again, and caps its length in the metric H(wₜ) at ρ, which keeps the step in the Dikin ellipsoid ℰₜ. Bottom: each iterate gets its own ellipsoid from H(wₜ₊₁), and the ellipsoids shrink near the boundary of 𝒦. Each new Laplacian is a spectral approximation of the previous one, so all iterates lie in 𝒦 for every step size and every gradient.</sub></p>
+<p align="center"><sub><b>Figure 1.</b> The sheet sketches the Kirchhoff cone 𝒦 with its metric H. Top: one step of Ohm at wₜ. Step 1 divides the gradient gₜ by the effective resistances Rₜ, step 2 runs Adam in these resistance units, step 3 divides the Adam step uₜ by Rₜ once more, back to edge units, and step 4, the spectral trust region, caps the length of xₜ in the metric H(wₜ) at ρ, so that wₜ₊₁ stays in the local Dikin ellipsoid ℰₜ. On a tree Rₑ = 1/wₑ, and steps 1–3 keep Adam's moments of the log-weights. Bottom: every iterate gets its own ellipsoid from H(wₜ₊₁), and the ellipsoids shrink near the boundary of 𝒦, where effective resistances grow. Each new Laplacian is a spectral approximation of the previous one, so all iterates lie in 𝒦 for every step size and every gradient.</sub></p>
 
 ## 📌 At A Glance
 
