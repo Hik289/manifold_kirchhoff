@@ -1,12 +1,13 @@
 <div align="center">
-  <h1>Ohm: Stable Adaptive Optimization of Signed Graph Laplacians</h1>
+  <h1>Ohm: Stable Adaptive Optimization<br>of Signed Graph Laplacians</h1>
   <p>
+    <a href="#-citation"><img alt="ICML 2027 submission" src="https://img.shields.io/badge/ICML%202027-submission-1f4e8c.svg"></a>
     <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-green.svg"></a>
     <a href="pyproject.toml"><img alt="Python 3.9+" src="https://img.shields.io/badge/Python-3.9%2B-3776AB.svg"></a>
     <a href="https://pytorch.org"><img alt="PyTorch 2.0+" src="https://img.shields.io/badge/PyTorch-2.0%2B-EE4C2C.svg"></a>
   </p>
-  <p>Official code for Ohm, an Adam-type optimizer that learns signed edge weights of graph Laplacians<br>and keeps every iterate a valid model, for every step size.</p>
-  <p align="center">
+  <p>Official PyTorch implementation of <b>Ohm</b>, an Adam-type optimizer for the signed edge weights of graph Laplacians<br>that keeps every iterate a valid model, at every step size.</p>
+  <p>
     <a href="#-method"><b>Method</b></a> &nbsp;·&nbsp;
     <a href="#-main-results"><b>Results</b></a> &nbsp;·&nbsp;
     <a href="#-installation"><b>Installation</b></a> &nbsp;·&nbsp;
@@ -16,154 +17,247 @@
   </p>
 </div>
 
-> Nonnegative edge weights keep a graph Laplacian valid but rule out repulsive couplings. Ohm lets every weight take
-> either sign: it measures each edge in units of its effective resistance (in ohms), runs Adam in these units, and
-> caps every step with a spectral trust region, so that every iterate is a valid model.
+> Nonnegative edge weights keep a graph Laplacian valid but make every coupling attractive. Ohm lets each weight take
+> either sign: it measures every edge in units of its effective resistance (in ohms, hence the name), runs Adam in
+> these units, and caps each step with a spectral trust region, so every iterate is a valid model.
 
 <p align="center">
-  <img src="assets/ohm_overview.png" width="96%" alt="Overview of Ohm: one step in four stages on a curved sheet (frame the gradient, Adam in resistance units, back to edge units, spectral trust region), and successive Ohm steps inside their local Dikin ellipsoids with the spectral guarantee">
+  <img src="assets/ohm_overview.png" width="100%" alt="Overview of Ohm: one step in four stages on a curved sheet (frame the gradient, Adam in resistance units, back to edge units, spectral trust region), and successive Ohm steps inside their local Dikin ellipsoids with the spectral guarantee">
 </p>
-<p align="center"><sub><b>Figure 1.</b> The sheet sketches the Kirchhoff cone 𝒦 with its metric H. Top: one step of Ohm at wₜ. Step 1 divides the gradient gₜ by the effective resistances Rₜ, step 2 runs Adam in these resistance units, step 3 divides the Adam step uₜ by Rₜ once more, back to edge units, and step 4, the spectral trust region, caps the length of xₜ in the metric H(wₜ) at ρ, so that wₜ₊₁ stays in the local Dikin ellipsoid ℰₜ. On a tree Rₑ = 1/wₑ, and steps 1–3 keep Adam's moments of the log-weights. Bottom: every iterate gets its own ellipsoid from H(wₜ₊₁), and the ellipsoids shrink near the boundary of 𝒦, where effective resistances grow. Each new Laplacian is a spectral approximation of the previous one, so all iterates lie in 𝒦 for every step size and every gradient.</sub></p>
+<p><sub><b>Figure 1. Overview of Ohm.</b> The sheet sketches the Kirchhoff cone 𝒦 with its metric H. Top: one step of Ohm at wₜ. Step 1 divides the gradient gₜ by the effective resistances Rₜ, step 2 runs Adam in these resistance units, step 3 divides the Adam step uₜ by Rₜ once more, back to edge units, and step 4, the spectral trust region, caps the length of xₜ in the metric H(wₜ) at ρ, so that wₜ₊₁ stays in the local Dikin ellipsoid ℰₜ. On a tree Rₑ = 1/wₑ, and steps 1–3 keep Adam's moments of the log-weights. Bottom: every iterate gets its own ellipsoid from H(wₜ₊₁), and the ellipsoids shrink near the boundary of 𝒦, where effective resistances grow. Each new Laplacian is a spectral approximation of the previous one, so all iterates lie in 𝒦 for every step size and every gradient.</sub></p>
 
-## 📌 At A Glance
+## 📌 At a Glance
 
 | Question | Answer |
 | :-- | :-- |
-| **Problem** | Learn the signed edge weights $w$ of a graph Laplacian $L(w)=\sum_e w_e\,b_eb_e^\top$. The model is valid only on the *Kirchhoff cone* $\mathcal K=\lbrace w: L(w)\succ0 \text{ on } \mathbf 1^\perp\rbrace$, whose boundary couples all edges. |
-| **Method** | **Ohm**: Adam in units of each edge's effective resistance, with a spectral trust region. **Ohm-N**: Fisher scoring with the same trust region. |
-| **Guarantees** | Every iterate is valid for every step size; better conditioning of coupled edges; sign steps logarithmic in the dynamic range on trees; stationarity at Adam's rate. |
-| **Cost** | One Cholesky factorization of the Laplacian per step, about two Adam steps on the graphs of the paper. |
-| **Fast check** | `python -m pytest tests -q` (about ten seconds on a CPU). |
-| **Result tables** | `python scripts/summarize_results.py` (no data and no GPU needed). |
+| **What&nbsp;does&nbsp;Ohm&nbsp;optimize?** | The signed edge weights $`w`$ of a graph Laplacian $`L(w)=\sum_e w_e\,b_eb_e^\top`$, under any differentiable objective. The model is valid only on the *Kirchhoff cone* $`\mathcal K=\{w : L(w)\succ 0 \text{ on } \mathbf 1^\perp\}`$, and how negative one weight may be depends on all the others. |
+| **How&nbsp;does&nbsp;it&nbsp;work?** | **Ohm** runs Adam in units of each edge's effective resistance and caps every step with a spectral trust region. **Ohm-N** is Fisher scoring with the same trust region. |
+| **What&nbsp;is&nbsp;guaranteed?** | Every iterate lies in $`\mathcal K`$, for every step size and every gradient, exact or stochastic. |
+| **What&nbsp;does&nbsp;a&nbsp;step&nbsp;cost?** | One Cholesky factorization of the Laplacian, about as much as two Adam steps on the graphs of the paper. |
+| **How&nbsp;do&nbsp;I&nbsp;check&nbsp;it?** | `python -m pytest tests -q` takes a few seconds on a CPU, and the result tables need no data and no GPU. |
 
 ## 🧩 Method
 
-On a connected graph with $n$ nodes and $m$ edges, the Laplacian Gaussian graphical model has the density
-$p_w(z)\propto\exp(-\tfrac12z^\top L(w)z)$ on $\mathbf 1^\perp$; a positive weight couples two nodes attractively, a
-negative weight repulsively. With signed weights the model is valid exactly on the Kirchhoff cone $\mathcal K$.
+On a connected graph with $`n`$ nodes and $`m`$ edges, a Laplacian Gaussian graphical model has the density
+$`p_w(z)\propto\exp(-\tfrac12 z^\top L(w)\,z)`$ on $`\mathbf 1^\perp`$. A positive weight couples two nodes
+attractively and a negative weight repulsively, and with signed weights the model is valid exactly on the Kirchhoff
+cone $`\mathcal K`$.
 
-Ohm measures every edge in units of its **effective resistance** $R_e(w)=b_e^\top L(w)^+b_e$, the gradient of the
-log-determinant barrier of $\mathcal K$. One step from the gradient $g$ of the objective:
+The cone has the barrier $`-\log\det(L(w)+\mathbf 1\mathbf 1^\top/n)`$, whose gradient is minus the vector of
+**effective resistances** $`R_e(w)=b_e^\top L(w)^{+}b_e`$. Ohm therefore measures every edge in units of its effective
+resistance, runs Adam in these units, and caps every step in the Hessian norm of the barrier, the *Kirchhoff metric*
+$`\lVert x\rVert_w^2=x^\top H(w)\,x=\operatorname{tr}\bigl((L(w)^{+}L(x))^2\bigr)`$. From the gradient $`g_t`$ of
+any objective, one step reads
 
-```text
-R     = effective resistances at w          one Cholesky factorization of L(w)
-γ     = g / R                               gradient in resistance units (on a tree: the gradient in log w)
-m, v  ← Adam moments of γ                   kept in resistance units
-u     = -η m̂ / (sqrt(v̂) + ε)                Adam step
-x     = u / R                               back to edge units
-w     ← w + min(1, ρ / ‖x‖_w) · x           spectral trust region, ‖x‖_w² = tr((L(w)⁺ L(x))²)
+```math
+\begin{aligned}
+\gamma_t &= g_t / R(w_t) && \text{gradient in resistance units}\\
+m_t &= \beta_1 m_{t-1}+(1-\beta_1)\,\gamma_t, \qquad v_t=\beta_2 v_{t-1}+(1-\beta_2)\,\gamma_t^2 && \text{Adam moments}\\
+x_t &= -\eta_t\,\frac{\hat m_t}{R(w_t)\circ\bigl(\sqrt{\hat v_t}+\epsilon\bigr)} && \text{Adam step, back in edge units}\\
+w_{t+1} &= w_t+\min\bigl(1,\,\rho/\lVert x_t\rVert_{w_t}\bigr)\,x_t && \text{spectral trust region}
+\end{aligned}
 ```
 
-The trust region guarantees $(1-\rho)L(w)\preceq L(w+x)\preceq(1+\rho)L(w)$: every eigenvalue of the Laplacian
-changes by at most a factor $1\pm\rho$, so the iterate stays in $\mathcal K$ for every step size and every gradient.
-**Ohm-N** replaces the diagonal rescaling by the full Kirchhoff metric $H=\Pi\circ\Pi$ (twice the Fisher information);
-for the likelihood it is Fisher scoring with the same trust region and needs no line search.
+with entrywise division, the bias-corrected moments $`\hat m_t`$ and $`\hat v_t`$ of Adam, and the trust radius
+$`\rho=0.5`$ as the only new hyperparameter. The cap makes every step a spectral approximation,
 
-| Result (exact arithmetic) | Statement |
+```math
+(1-\rho)\,L(w_t)\;\preceq\;L(w_{t+1})\;\preceq\;(1+\rho)\,L(w_t),
+```
+
+for every step size and every gradient, so the iterates never leave $`\mathcal K`$. On a tree, Ohm is exactly Adam on
+log-weights; on graphs with cycles, it also represents negative weights and accounts for how the edges are coupled.
+**Ohm-N** replaces the diagonal rescaling by the full Kirchhoff metric $`H(w)`$; for the likelihood it is Fisher
+scoring with the same trust region and needs no line search.
+
+**What the theory guarantees** (in exact arithmetic; the proofs are in the paper):
+
+| Result | Statement |
 | :-- | :-- |
-| **Validity** | Every iterate lies in $\mathcal K$, for every step size. |
-| **Conditioning** | On two $k$-node cliques joined by a bridge, the condition number at the optimum is $k^2/2$ in log-weights, $k$ in resistance units and $1$ in the Kirchhoff metric. |
-| **Dynamic range** | On trees with weights spanning a range $r_w$, sign descent needs $\Omega(r_w/\varepsilon)$ steps on raw weights and $O(\log r_w/\varepsilon)$ in resistance units. |
-| **Stationarity** | $\frac1T\sum_{t\le T}\mathbb E\Vert\nabla f(w_t)/R(w_t)\Vert_2^2=O(m\log T/\sqrt T)$, the rate of Adam, for the gradient in resistance units. |
-| **Fisher scoring** | For $\rho\le1/3$, Ohm-N shortens at most $6\,(f(w_0)-f(\hat w))/\rho^2$ steps and then converges quadratically. |
+| **Validity** | Every iterate lies in $`\mathcal K`$, for every step size and every gradient. |
+| **Conditioning** | On two $`k`$-node cliques joined by a bridge, the condition number at the optimum is $`k^2/2`$ in log-weights, $`k`$ in resistance units and $`1`$ in the Kirchhoff metric. |
+| **Dynamic&nbsp;range** | On a tree whose weights span a ratio $`r_w`$, sign descent needs $`\Omega(r_w/\varepsilon)`$ steps on raw weights and $`O(\log r_w/\varepsilon)`$ in resistance units. |
+| **Stationarity** | $`\frac1T\sum_{t\le T}\mathbb E\,\lVert\nabla f(w_t)/R(w_t)\rVert_2^2=O(m\log T/\sqrt T)`$, the rate of Adam. |
+| **Statistics** | The Fisher information of the Gaussian model is $`\tfrac12 H(w)`$, so the Kirchhoff metric measures distances in units of statistical accuracy. |
+| **Fisher&nbsp;scoring** | For $`\rho\le 1/3`$, Ohm-N shortens at most $`6\,(f(w_0)-f(\hat w))/\rho^2`$ of its steps and then converges quadratically. |
 
 ## 📊 Main Results
 
-**Robust to the step size.** Sixteen planted models (IEEE power grids, social networks, a grid, a nearest-neighbour
-graph, a complete graph and a barbell, with positive and with signed weights), eleven step sizes from $10^{-3}$ to
-$10^{2}$, 176 runs per method. A run fails when an iterate leaves the cone or the objective diverges.
+**Every step size is safe.** We plant weights on sixteen graphs (two IEEE power grids with their real line
+susceptances, and positive and signed weights on social networks, a grid, a nearest-neighbour graph, a complete graph
+and a barbell) and run each Adam-type method at eleven step sizes from $`10^{-3}`$ to $`10^{2}`$. A run fails when an
+iterate leaves $`\mathcal K`$ or the objective diverges, and it is accurate when its final suboptimality per node is
+below $`10^{-6}`$.
 
-| Method | Failed runs | Accurate runs (below $10^{-6}$) |
+| Method | Failed runs | Accurate runs |
 |:--|--:|--:|
-| Adam | 103 / 176 (59%) | 9 |
-| Adam + clamping at zero | 95 / 176 (54%) | 9 |
-| Adam on log-weights | 48 / 176 (27%) | 8 |
-| Adam + backtracking into the cone | 0 / 176 | 30 |
-| **Ohm** | **0 / 176** | **62** |
+| Adam | 103 (59%) | 9 |
+| Adam + clamping | 95 (54%) | 9 |
+| Adam + backtracking | 0 (0%) | 30 |
+| Adam on log-weights | 48 (27%) | 8 |
+| **Ohm** | **0 (0%)** | **62** |
 
-**Better fits on image patches.** Test negative log-likelihood (nats per pixel, lower is better) of models of
-16×16 patches with one weight per pair of pixels at distance at most 3, trained on minibatches of 4000 patches;
-*Nonneg.* is the better of Adam + clamping and Adam on log-weights, which keep w ≥ 0, and × means that every step size
-left the cone.
+We found that Adam on raw weights fails in 103 of its 176 runs and Ohm in none. This is what the theory predicts: once
+the step size exceeds the room $`1/R_e`$ of an edge, one Adam step can leave the cone, whereas every step of Ohm changes
+the Laplacian by at most a factor $`1\pm\rho`$. Backtracking never fails either, but its halved steps shrink to the
+room of the most constrained edge.
 
-| Data | Nonneg. | Adam | Adam + backtracking | Ohm | Ohm-N |
-|:--|--:|--:|--:|--:|--:|
-| CIFAR-10 | 0.579 | 0.306 | 0.306 | **0.304** | **0.304** |
-| SVHN | 0.258 | × | −0.511 | −0.602 | **−0.731** |
-| Fashion-MNIST | 0.674 | 0.548 | 0.548 | 0.548 | 0.548 |
+**Natural images need negative weights.** We fit Laplacian Gaussian graphical models to 16×16 grayscale patches, with
+one weight per pair of pixels at distance at most 3, and report the test negative log-likelihood in nats per pixel
+(lower is better) after 2000 iterations with exact gradients or 2000 epochs with minibatches of 4000 patches.
 
-Signed weights lower the test NLL by up to one nat per pixel. On SVHN, Ohm reaches the final likelihood of
-Adam + backtracking in a quarter of the epochs and ends 0.09 nats per pixel lower; Ohm-N, at a higher cost per step,
-ends 0.22 lower.
+<table>
+  <thead>
+    <tr>
+      <th rowspan="2" align="left">Method</th>
+      <th colspan="2" align="center">Exact gradients</th>
+      <th colspan="2" align="center">Minibatches</th>
+    </tr>
+    <tr>
+      <th align="right">CIFAR-10</th>
+      <th align="right">SVHN</th>
+      <th align="right">CIFAR-10</th>
+      <th align="right">SVHN</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>Best nonnegative</td><td align="right">0.58</td><td align="right">0.26</td><td align="right">0.58</td><td align="right">0.26</td></tr>
+    <tr><td>Adam</td><td align="right">0.33</td><td align="right">0.08</td><td align="right">0.31</td><td align="right">0.67<sup>†</sup></td></tr>
+    <tr><td>Adam + backtracking</td><td align="right">0.32</td><td align="right">−0.35</td><td align="right">0.31</td><td align="right">−0.51</td></tr>
+    <tr><td><b>Ohm</b></td><td align="right">0.31</td><td align="right">−0.51</td><td align="right"><b>0.30</b></td><td align="right">−0.60</td></tr>
+    <tr><td><b>Ohm-N</b></td><td align="right"><b>0.30</b></td><td align="right"><b>−0.73</b></td><td align="right"><b>0.30</b></td><td align="right"><b>−0.73</b></td></tr>
+  </tbody>
+</table>
+
+<sub>Best nonnegative: the better of Adam + clamping and Adam on log-weights. L-BFGS needs exact gradients and reaches
+0.30 and −0.64. Bold: best in the column. †: every step size failed; the value before the failure.</sub>
+
+On SVHN, the test NLL falls from 0.26 nats per pixel for the best nonnegative fit to −0.73 for Ohm-N. The learned
+weights show why: pixels that share a side attract, while diagonal neighbours and pixels two apart repel. This is the
+sign pattern of the thin-plate prior, which penalizes curvature rather than slope and cannot be written with
+nonnegative weights. With minibatches, Adam on raw weights leaves the cone at every step size on SVHN, while Ohm
+reaches the same fit at every step size, because its step guarantee holds for stochastic gradients too.
 
 <details>
-<summary><b>Test NLL of every image-patch model</b> (exact gradients and minibatches)</summary>
+<summary><b>Final suboptimality on all sixteen planted models</b></summary>
+<br>
 
-p, r: patches of p × p pixels with edges between pixels at distance at most r; Nonneg.: the better of Adam + clamping
-and Adam on log-weights; L-BFGS needs exact gradients; –: not run; bold: within 0.001 nats of the best, unless all
-signed-weight methods tie.
+<sub>(f⋆(w) − f⋆(w⋆))/n after 2000 iterations, each method at its best step size. The four Adam columns run on the raw
+weights, clamp them at zero, backtrack into 𝒦, or run on the log-weights; Newton is damped Newton with backtracking
+into 𝒦, a reference that needs exact gradients and the m × m Hessian. Bold: best in the row; 0: zero to machine
+precision.</sub>
 
-| Data | Gradients | p, r | Nonneg. | Adam | Adam + bt | L-BFGS | Ohm | Ohm-N |
-|:--|:--|:--|--:|--:|--:|--:|--:|--:|
-| CIFAR-10 | exact, 2000 iterations | 16, 2 | 0.579 | 0.361 | 0.360 | 0.360 | 0.360 | 0.360 |
-| CIFAR-10 | exact, 2000 iterations | 16, 3 | 0.579 | 0.334 | 0.317 | **0.304** | 0.307 | **0.304** |
-| CIFAR-10 | exact, 2000 iterations | 32, 2 | 0.363 | 0.130 | **0.120** | **0.120** | **0.120** | **0.120** |
-| SVHN | exact, 2000 iterations | 16, 2 | 0.258 | −0.228 | −0.327 | **−0.416** | −0.389 | **−0.415** |
-| SVHN | exact, 2000 iterations | 16, 3 | 0.258 | 0.079 | −0.351 | −0.638 | −0.515 | **−0.731** |
-| SVHN | exact, 2000 iterations | 32, 2 | 0.018 | −0.218 | −0.522 | −0.683 | −0.599 | **−0.686** |
-| Fashion-MNIST | exact, 2000 iterations | 16, 2 | 0.674 | 0.559 | 0.559 | 0.559 | 0.559 | 0.559 |
-| Fashion-MNIST | exact, 2000 iterations | 16, 3 | 0.674 | 0.548 | 0.548 | 0.548 | 0.548 | 0.548 |
-| CIFAR-10 | minibatches, 2000 epochs | 16, 2 | 0.579 | 0.360 | 0.360 | – | 0.360 | 0.360 |
-| CIFAR-10 | minibatches, 2000 epochs | 16, 3 | 0.579 | 0.306 | 0.306 | – | **0.304** | **0.304** |
-| SVHN | minibatches, 2000 epochs | 16, 2 | 0.258 | × | −0.399 | – | −0.411 | **−0.415** |
-| SVHN | minibatches, 2000 epochs | 16, 3 | 0.258 | × | −0.511 | – | −0.602 | **−0.731** |
-| Fashion-MNIST | minibatches, 2000 epochs | 16, 2 | 0.674 | 0.559 | 0.559 | – | 0.559 | 0.559 |
-| Fashion-MNIST | minibatches, 2000 epochs | 16, 3 | 0.674 | 0.548 | 0.548 | – | 0.548 | 0.548 |
+<table>
+  <thead>
+    <tr>
+      <th rowspan="2" align="left">Graph</th>
+      <th colspan="4" align="center">Adam</th>
+      <th rowspan="2" align="right">L-BFGS</th>
+      <th rowspan="2" align="right">Newton</th>
+      <th rowspan="2" align="right">Ohm</th>
+      <th rowspan="2" align="right">Ohm-N</th>
+    </tr>
+    <tr>
+      <th align="right">raw</th>
+      <th align="right">clamp</th>
+      <th align="right">backtrack</th>
+      <th align="right">log <i>w</i></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td colspan="9"><i>Real line susceptances</i></td></tr>
+    <tr><td>IEEE 57-bus</td><td align="right">0</td><td align="right">0</td><td align="right">0</td><td align="right">0</td><td align="right">0</td><td align="right">0</td><td align="right">0</td><td align="right">0</td></tr>
+    <tr><td>IEEE 118-bus</td><td align="right">0</td><td align="right">0</td><td align="right">0</td><td align="right">0</td><td align="right">0</td><td align="right">0</td><td align="right">0</td><td align="right">0</td></tr>
+    <tr><td colspan="9"><i>Positive planted weights</i></td></tr>
+    <tr><td>IEEE 300-bus</td><td align="right">6.4·10⁻²</td><td align="right">6.4·10⁻²</td><td align="right">8.6·10⁻⁵</td><td align="right">3.8·10⁻⁶</td><td align="right">7.4·10⁻²</td><td align="right"><b>0</b></td><td align="right">9.6·10⁻⁸</td><td align="right"><b>0</b></td></tr>
+    <tr><td>Les Misérables</td><td align="right">2.7·10⁻²</td><td align="right">2.7·10⁻²</td><td align="right"><b>0</b></td><td align="right">4.6·10⁻⁶</td><td align="right">1.1·10⁻³</td><td align="right"><b>0</b></td><td align="right">3.1·10⁻⁸</td><td align="right"><b>0</b></td></tr>
+    <tr><td>Karate club</td><td align="right">2.5·10⁻²</td><td align="right">2.5·10⁻²</td><td align="right"><b>0</b></td><td align="right">2.1·10⁻⁵</td><td align="right">1.8·10⁻⁴</td><td align="right"><b>0</b></td><td align="right">1.4·10⁻⁴</td><td align="right"><b>0</b></td></tr>
+    <tr><td>Grid 20×20</td><td align="right">1.1·10⁻¹</td><td align="right">1.1·10⁻¹</td><td align="right">3.0·10⁻⁸</td><td align="right">1.2·10⁻⁵</td><td align="right">6.9·10⁻³</td><td align="right"><b>0</b></td><td align="right">1.3·10⁻⁵</td><td align="right"><b>0</b></td></tr>
+    <tr><td>10-NN graph</td><td align="right">0</td><td align="right">0</td><td align="right">0</td><td align="right">3.0·10⁻⁶</td><td align="right">0</td><td align="right">0</td><td align="right">0</td><td align="right">0</td></tr>
+    <tr><td>K₃₀</td><td align="right">0</td><td align="right">0</td><td align="right">0</td><td align="right">1.9·10⁻⁶</td><td align="right">0</td><td align="right">0</td><td align="right">0</td><td align="right">0</td></tr>
+    <tr><td>Barbell 2×K₁₅</td><td align="right">0</td><td align="right">0</td><td align="right">0</td><td align="right">2.6·10⁻⁶</td><td align="right">0</td><td align="right">0</td><td align="right">0</td><td align="right">0</td></tr>
+    <tr><td colspan="9"><i>Signed planted weights</i></td></tr>
+    <tr><td>IEEE 300-bus</td><td align="right">6.5·10⁻²</td><td align="right">6.6·10⁻²</td><td align="right">6.2·10⁻⁵</td><td align="right">1.4·10⁻³</td><td align="right">7.5·10⁻²</td><td align="right"><b>0</b></td><td align="right">7.5·10⁻⁷</td><td align="right"><b>0</b></td></tr>
+    <tr><td>Les Misérables</td><td align="right">2.9·10⁻²</td><td align="right">4.4·10⁻²</td><td align="right">2.3·10⁻⁶</td><td align="right">1.7·10⁻²</td><td align="right">1.4·10⁻³</td><td align="right"><b>0</b></td><td align="right">2.1·10⁻⁸</td><td align="right"><b>0</b></td></tr>
+    <tr><td>Karate club</td><td align="right">2.5·10⁻²</td><td align="right">3.0·10⁻²</td><td align="right"><b>0</b></td><td align="right">6.7·10⁻³</td><td align="right">2.2·10⁻⁴</td><td align="right"><b>0</b></td><td align="right">1.5·10⁻⁴</td><td align="right"><b>0</b></td></tr>
+    <tr><td>Grid 20×20</td><td align="right">1.2·10⁻¹</td><td align="right">7.4·10⁻²</td><td align="right">3.0·10⁻⁸</td><td align="right">4.8·10⁻³</td><td align="right">2.6·10⁻²</td><td align="right"><b>0</b></td><td align="right">4.6·10⁻⁵</td><td align="right"><b>0</b></td></tr>
+    <tr><td>10-NN graph</td><td align="right">1.8·10⁰</td><td align="right">1.9·10⁻¹</td><td align="right">1.2·10⁻²</td><td align="right">1.7·10⁻¹</td><td align="right">2.5·10⁻²</td><td align="right"><b>0</b></td><td align="right">3.1·10⁻²</td><td align="right"><b>0</b></td></tr>
+    <tr><td>K₃₀</td><td align="right">3.7·10⁰</td><td align="right">7.8·10⁻¹</td><td align="right">1.8·10⁻¹</td><td align="right">7.8·10⁻¹</td><td align="right">1.1·10⁻²</td><td align="right"><b>0</b></td><td align="right">2.0·10⁻¹</td><td align="right"><b>0</b></td></tr>
+    <tr><td>Barbell 2×K₁₅</td><td align="right">2.6·10⁻³</td><td align="right">6.3·10⁻²</td><td align="right">1.5·10⁻⁸</td><td align="right">6.3·10⁻²</td><td align="right"><b>0</b></td><td align="right"><b>0</b></td><td align="right">7.2·10⁻⁷</td><td align="right"><b>0</b></td></tr>
+  </tbody>
+</table>
 
 </details>
 
 <details>
-<summary><b>Final suboptimality on the sixteen planted models</b> (each method at its best step size)</summary>
+<summary><b>Test NLL of every image-patch model</b></summary>
+<br>
 
-Newton: damped Newton with a line search, a reference that needs exact gradients and the $m\times m$ Hessian.
+<sub>Patches: patch size and the largest distance r between two pixels joined by an edge. The Adam columns run on
+the raw weights or backtrack into 𝒦, and nonnegative is the better of Adam + clamping and Adam on log-weights.
+L-BFGS runs only with exact gradients, since its line search needs exact objective values. Bold: best in the row; †:
+every step size failed, the value before the failure.</sub>
 
-| Graph | Weights | Adam | Adam + clamp | Adam + bt | log-Adam | L-BFGS | Newton | Ohm | Ohm-N |
-|:--|:--|--:|--:|--:|--:|--:|--:|--:|--:|
-| IEEE 57-bus | real | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ |
-| IEEE 118-bus | real | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ |
-| IEEE 300-bus | positive | 6.4·10⁻² | 6.4·10⁻² | 8.6·10⁻⁵ | 3.8·10⁻⁶ | 7.4·10⁻² | **<10⁻¹⁴** | 9.6·10⁻⁸ | **<10⁻¹⁴** |
-| IEEE 300-bus | signed | 6.5·10⁻² | 6.6·10⁻² | 6.2·10⁻⁵ | 1.4·10⁻³ | 7.5·10⁻² | **<10⁻¹⁴** | 7.5·10⁻⁷ | **<10⁻¹⁴** |
-| Les Misérables | positive | 2.7·10⁻² | 2.7·10⁻² | **<10⁻¹⁴** | 4.6·10⁻⁶ | 1.1·10⁻³ | **<10⁻¹⁴** | 3.1·10⁻⁸ | **<10⁻¹⁴** |
-| Les Misérables | signed | 2.9·10⁻² | 4.4·10⁻² | 2.3·10⁻⁶ | 1.7·10⁻² | 1.4·10⁻³ | **<10⁻¹⁴** | 2.1·10⁻⁸ | **<10⁻¹⁴** |
-| Karate club | positive | 2.5·10⁻² | 2.5·10⁻² | **<10⁻¹⁴** | 2.1·10⁻⁵ | 1.8·10⁻⁴ | **<10⁻¹⁴** | 1.4·10⁻⁴ | **<10⁻¹⁴** |
-| Karate club | signed | 2.5·10⁻² | 3.0·10⁻² | **<10⁻¹⁴** | 6.7·10⁻³ | 2.2·10⁻⁴ | **<10⁻¹⁴** | 1.5·10⁻⁴ | **<10⁻¹⁴** |
-| Grid 20×20 | positive | 1.1·10⁻¹ | 1.1·10⁻¹ | 3.0·10⁻⁸ | 1.2·10⁻⁵ | 6.9·10⁻³ | **<10⁻¹⁴** | 1.3·10⁻⁵ | **<10⁻¹⁴** |
-| Grid 20×20 | signed | 1.2·10⁻¹ | 7.4·10⁻² | 3.0·10⁻⁸ | 4.8·10⁻³ | 2.6·10⁻² | **<10⁻¹⁴** | 4.6·10⁻⁵ | **<10⁻¹⁴** |
-| 10-NN graph | positive | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ | 3.0·10⁻⁶ | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ |
-| 10-NN graph | signed | 1.8·10⁰ | 1.9·10⁻¹ | 1.2·10⁻² | 1.7·10⁻¹ | 2.5·10⁻² | **<10⁻¹⁴** | 3.1·10⁻² | **<10⁻¹⁴** |
-| K₃₀ | positive | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ | 1.9·10⁻⁶ | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ |
-| K₃₀ | signed | 3.7·10⁰ | 7.8·10⁻¹ | 1.8·10⁻¹ | 7.8·10⁻¹ | 1.1·10⁻² | **<10⁻¹⁴** | 2.0·10⁻¹ | **<10⁻¹⁴** |
-| Barbell 2× K₁₅ | positive | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ | 2.6·10⁻⁶ | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ | <10⁻¹⁴ |
-| Barbell 2× K₁₅ | signed | 2.6·10⁻³ | 6.3·10⁻² | 1.5·10⁻⁸ | 6.3·10⁻² | **<10⁻¹⁴** | **<10⁻¹⁴** | 7.2·10⁻⁷ | **<10⁻¹⁴** |
+**Exact gradients, 2000 iterations**
+
+<table>
+  <thead>
+    <tr>
+      <th rowspan="2" align="left">Data</th>
+      <th rowspan="2" align="left">Patches</th>
+      <th colspan="3" align="center">Adam</th>
+      <th rowspan="2" align="right">L-BFGS</th>
+      <th rowspan="2" align="right">Ohm</th>
+      <th rowspan="2" align="right">Ohm-N</th>
+    </tr>
+    <tr>
+      <th align="right">nonnegative</th>
+      <th align="right">raw</th>
+      <th align="right">backtrack</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>CIFAR-10</td><td>16×16, <i>r</i> = 2</td><td align="right">0.579</td><td align="right">0.361</td><td align="right">0.360</td><td align="right">0.360</td><td align="right">0.360</td><td align="right">0.360</td></tr>
+    <tr><td></td><td>16×16, <i>r</i> = 3</td><td align="right">0.579</td><td align="right">0.334</td><td align="right">0.317</td><td align="right"><b>0.304</b></td><td align="right">0.307</td><td align="right"><b>0.304</b></td></tr>
+    <tr><td></td><td>32×32, <i>r</i> = 2</td><td align="right">0.363</td><td align="right">0.130</td><td align="right"><b>0.120</b></td><td align="right"><b>0.120</b></td><td align="right"><b>0.120</b></td><td align="right"><b>0.120</b></td></tr>
+    <tr><td>SVHN</td><td>16×16, <i>r</i> = 2</td><td align="right">0.258</td><td align="right">−0.228</td><td align="right">−0.327</td><td align="right"><b>−0.416</b></td><td align="right">−0.389</td><td align="right"><b>−0.415</b></td></tr>
+    <tr><td></td><td>16×16, <i>r</i> = 3</td><td align="right">0.258</td><td align="right">0.079</td><td align="right">−0.351</td><td align="right">−0.638</td><td align="right">−0.515</td><td align="right"><b>−0.731</b></td></tr>
+    <tr><td></td><td>32×32, <i>r</i> = 2</td><td align="right">0.018</td><td align="right">−0.218</td><td align="right">−0.522</td><td align="right">−0.683</td><td align="right">−0.599</td><td align="right"><b>−0.686</b></td></tr>
+    <tr><td>Fashion-MNIST</td><td>16×16, <i>r</i> = 2</td><td align="right">0.674</td><td align="right">0.559</td><td align="right">0.559</td><td align="right">0.559</td><td align="right">0.559</td><td align="right">0.559</td></tr>
+    <tr><td></td><td>16×16, <i>r</i> = 3</td><td align="right">0.674</td><td align="right">0.548</td><td align="right">0.548</td><td align="right">0.548</td><td align="right">0.548</td><td align="right">0.548</td></tr>
+  </tbody>
+</table>
+
+**Minibatches of 4000 patches, 2000 epochs**
+
+<table>
+  <thead>
+    <tr>
+      <th rowspan="2" align="left">Data</th>
+      <th rowspan="2" align="left">Patches</th>
+      <th colspan="3" align="center">Adam</th>
+      <th rowspan="2" align="right">Ohm</th>
+      <th rowspan="2" align="right">Ohm-N</th>
+    </tr>
+    <tr>
+      <th align="right">nonnegative</th>
+      <th align="right">raw</th>
+      <th align="right">backtrack</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>CIFAR-10</td><td>16×16, <i>r</i> = 2</td><td align="right">0.579</td><td align="right">0.360</td><td align="right">0.360</td><td align="right">0.360</td><td align="right">0.360</td></tr>
+    <tr><td></td><td>16×16, <i>r</i> = 3</td><td align="right">0.579</td><td align="right">0.306</td><td align="right">0.306</td><td align="right"><b>0.304</b></td><td align="right"><b>0.304</b></td></tr>
+    <tr><td>SVHN</td><td>16×16, <i>r</i> = 2</td><td align="right">0.258</td><td align="right">−0.078<sup>†</sup></td><td align="right">−0.399</td><td align="right">−0.411</td><td align="right"><b>−0.415</b></td></tr>
+    <tr><td></td><td>16×16, <i>r</i> = 3</td><td align="right">0.258</td><td align="right">0.665<sup>†</sup></td><td align="right">−0.511</td><td align="right">−0.602</td><td align="right"><b>−0.731</b></td></tr>
+    <tr><td>Fashion-MNIST</td><td>16×16, <i>r</i> = 2</td><td align="right">0.674</td><td align="right">0.559</td><td align="right">0.559</td><td align="right">0.559</td><td align="right">0.559</td></tr>
+    <tr><td></td><td>16×16, <i>r</i> = 3</td><td align="right">0.674</td><td align="right">0.548</td><td align="right">0.548</td><td align="right">0.548</td><td align="right">0.548</td></tr>
+  </tbody>
+</table>
 
 </details>
 
-`python scripts/summarize_results.py --markdown` prints these tables from the run records in [`results/`](results).
-
-## 📦 Repository Scope
-
-- `src/ohm/`: the optimizers (`optim.py`), graph operations with one Cholesky factorization per step (`graphops.py`),
-  resistances, transfer currents, the Kirchhoff metric and the likelihood (`functional.py`), and pixel graphs
-  (`graphs.py`).
-- `experiments/`: planted models, Gaussian graphical models of image patches, the cost benchmark, data download and
-  a job queue.
-- `results/`: compact records of every run of the paper and the numerical checks of the theory.
-- `analysis/`: loaders of the run records, the scripts of every table of the paper and the mechanism checks of the
-  theory; output in `analysis/output/`.
-- `scripts/`: collection of raw runs, summary tables, and the numerical verification of the theory.
-- `tests/`: geometry, the step guarantee, the tree reduction, the likelihood and every baseline.
-
-Datasets, raw run folders and caches are not tracked; see [`data/DATA_INSTRUCTIONS.md`](data/DATA_INSTRUCTIONS.md).
+`python scripts/summarize_results.py --markdown` prints all of these tables from the run records in [`results/`](results).
 
 ## 💻 Installation
 
@@ -174,7 +268,7 @@ cd manifold_kirchhoff
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -e .                       # the optimizer: torch, numpy, scipy
+python -m pip install -e .                       # the optimizer: torch, numpy and scipy
 python -m pip install -e ".[experiments,dev]"    # experiments, tables and tests
 ```
 
@@ -186,54 +280,65 @@ Fit a Gaussian graphical model with signed weights to samples on an 8×8 pixel g
 import torch
 from ohm import GraphOps, Ohm, pixel_graph, edge_energies, gff_nll, in_cone
 
-# N samples of an 8 x 8 field, one per row: here a smooth random field, in practice image patches
+# 4000 samples of a smooth random field on an 8 x 8 grid; in practice, image patches
 Z = torch.randn(4000, 8, 8, dtype=torch.float64).cumsum(1).cumsum(2).reshape(4000, 64)
 Z = Z - Z.mean(1, keepdim=True)
 
-n, src, dst = pixel_graph(8, radius=2)          # one weight per pair of pixels at distance at most 2
+n, src, dst = pixel_graph(8, radius=2)    # one edge per pair of pixels at distance at most 2
 ops = GraphOps(src, dst, n)
-e = edge_energies(ops, Z)                       # mean squared difference across every edge
+e = edge_energies(ops, Z)                 # mean squared difference across every edge
 
 w = torch.ones(ops.m, dtype=torch.float64, requires_grad=True)
-opt = Ohm(ops, w, lr=1.0)                       # trust radius rho = 0.5
+opt = Ohm(ops, w, lr=1.0)                 # trust radius rho = 0.5 by default
 for t in range(2000):
-    loss = gff_nll(ops, w, e)                   # negative log-likelihood per sample
+    loss = gff_nll(ops, w, e)             # negative log-likelihood per sample
     g, = torch.autograd.grad(loss, w)
-    opt.step(g)                                 # w stays in the Kirchhoff cone for every step size
+    opt.step(g)                           # w stays in the Kirchhoff cone at every step size
 
-print(f"NLL {loss.item():.3f}, {(w < 0).sum().item()} of {ops.m} weights negative, valid: {in_cone(ops, w)}")
+neg = int((w < 0).sum())
+print(f"NLL {loss.item():.3f}, {neg} of {ops.m} weights negative, valid: {in_cone(ops, w)}")
 ```
 
-About half of the weights end negative, and every iterate is a valid model. The other optimizers of the paper share
-this interface: `OhmN` (Fisher scoring with a trust region), `EdgeAdam` (Adam on raw weights: `mode='free'`,
-`'backtrack'` or `'clamp'`), `LogAdam`, `LBFGSCone` and `DampedNewton`; `make_edge_optimizer(name, ops, w, lr)` builds
-each of them under the name used in the experiment scripts (see `METHODS`).
+This runs in a few seconds on a laptop CPU. About half of the weights end negative, and every iterate is a valid model.
+The other optimizers of the paper share this interface: `OhmN` (Fisher scoring with a trust region), `EdgeAdam`
+(Adam on raw weights, with `mode='free'`, `'backtrack'` or `'clamp'`), `LogAdam`, `LBFGSCone` and `DampedNewton`;
+`make_edge_optimizer(name, ops, w, lr)` builds each of them under the name used by the experiment scripts (see
+`METHODS`).
 
 ## 🧪 Reproducing the Paper
 
-**Tables.** Every script reads the compact run records in `results/`, needs no data and no GPU, and writes to
+**Tables.** The table scripts read the compact run records in `results/`, need no data and no GPU, and write to
 `analysis/output/`:
 
 ```bash
-for f in analysis/make_*.py; do python "$f"; done
-python scripts/verify_theory.py                  # numerical verification of the theory, a few seconds
-python scripts/summarize_results.py              # the main tables as text (--markdown for the tables above)
+for f in analysis/make_*.py; do python "$f"; done   # LaTeX rows of every table of the paper
+python scripts/verify_theory.py                     # numerical checks of the theory
+python scripts/summarize_results.py                 # every result table, as text
 ```
 
-| In the paper | Script |
+| In the paper | Scripts |
 | :-- | :-- |
-| Result tables and numbers in the text | `analysis/make_results_tex.py`, `analysis/make_minibatch_tex.py`, `analysis/make_ablation.py` |
-| Numerical checks | `analysis/make_appendix_tables.py`, `scripts/verify_theory.py` |
-| Mechanism checks (barbells, dynamic range, trust region) | `analysis/mechanism.py` |
-| Time per step | `experiments/bench_cost.py` |
+| Result&nbsp;tables&nbsp;and&nbsp;numbers&nbsp;in&nbsp;the&nbsp;text | `analysis/make_results_tex.py`, `analysis/make_gff_main.py`, `analysis/make_minibatch_tex.py`, `analysis/make_ablation.py` |
+| Checks&nbsp;of&nbsp;the&nbsp;theory | `analysis/make_appendix_tables.py`, `scripts/verify_theory.py` |
+| Mechanism&nbsp;checks | `analysis/mechanism.py` (barbells, dynamic range, trust region) |
+| Time&nbsp;per&nbsp;step | `experiments/bench_cost.py` |
 
 **Experiments.** To rerun the experiments themselves:
 
 ```bash
-python experiments/download_data.py                        # CIFAR-10, SVHN, Fashion-MNIST and MATPOWER cases into data/
-python experiments/make_jobs.py all                        # job lists of the three waves (teacher, gff, minibatch) in runs/
-python experiments/jobqueue.py runs/jobs_teacher.txt 4 32  # 4 jobs per GPU and 32 CPU jobs; likewise for gff and minibatch
-python scripts/collect_results.py                          # raw run records in runs/ -> compact records in results/
+# 1. CIFAR-10, SVHN, Fashion-MNIST and the MATPOWER power grids, into data/
+python experiments/download_data.py
+
+# 2. the job lists of the three experiments, in runs/
+python experiments/make_jobs.py all
+
+# 3. 4 jobs per GPU and 32 CPU jobs at a time; finished jobs are skipped on a restart
+python experiments/jobqueue.py runs/jobs_teacher.txt 4 32
+python experiments/jobqueue.py runs/jobs_gff.txt 4 32
+python experiments/jobqueue.py runs/jobs_minibatch.txt 4 32
+
+# 4. compact records of the raw runs, in results/
+python scripts/collect_results.py
 ```
 
 ## ✅ Tests
@@ -242,40 +347,50 @@ python scripts/collect_results.py                          # raw run records in 
 python -m pytest tests -q
 ```
 
-The tests check that signed examples are classified correctly as inside or outside the cone; that the gradient of
-$-\log\det$ is $-R$ and its Hessian is $\Pi\circ\Pi$; that every Ohm step keeps
-$(1-\rho)L(w)\preceq L(w+x)\preceq(1+\rho)L(w)$, also for very large step sizes; that on a tree Ohm is Adam on
-log-weights; that maximum likelihood matches every resistance to its edge energy; and that every method of the paper
-takes a step.
+The tests check that
+
+- signed examples are classified correctly as inside or outside the cone;
+- the gradient of the barrier is $`-R`$ and its Hessian is the Kirchhoff metric;
+- every step of Ohm satisfies the spectral bound above, even for very large step sizes;
+- on a tree, Ohm is exactly Adam on log-weights;
+- maximum likelihood matches every effective resistance to its edge energy;
+- every method of the paper takes a step, and the experiment script runs end to end.
 
 ## 📁 Repository Structure
 
 ```text
 .
-├── analysis/                # run-record loaders, result tables, mechanism checks; output/ for their files
-├── assets/                  # the overview figure of this README
-├── data/                    # DATA_INSTRUCTIONS.md
-├── experiments/             # planted models, image patches, cost benchmark, job queue
-├── results/                 # compact records of every run of the paper
-├── scripts/                 # collection, summary tables, numerical verification
-├── src/ohm/                 # functional.py, graphops.py, graphs.py, optim.py
-├── tests/
+├── src/ohm/            # the package
+│   ├── optim.py        #   Ohm, Ohm-N and every baseline of the paper
+│   ├── graphops.py     #   graph operations, one Cholesky factorization per step
+│   ├── functional.py   #   resistances, transfer currents, Kirchhoff metric, likelihood
+│   └── graphs.py       #   pixel graphs
+├── experiments/        # planted models, image patches, cost benchmark, job queue
+├── results/            # compact records of every run and every check of the paper
+├── analysis/           # scripts of every table of the paper; output in analysis/output/
+├── scripts/            # collecting the runs, result tables, checks of the theory
+├── tests/              # geometry, step guarantee, trees, likelihood, every baseline
+├── assets/             # the overview figure of this README
+├── data/               # DATA_INSTRUCTIONS.md: where to get the datasets
 ├── CITATION.cff
+├── LICENSE
 ├── pyproject.toml
 └── requirements.txt
 ```
 
+Datasets, raw run folders and caches are not tracked; see [`data/DATA_INSTRUCTIONS.md`](data/DATA_INSTRUCTIONS.md).
+
 ## 📝 Citation
 
 ```bibtex
-@inproceedings{ohm2027,
-  title     = {Ohm: Stable Adaptive Optimization of Signed Graph Laplacians},
-  author    = {Anonymous},
-  booktitle = {International Conference on Machine Learning (ICML), submission},
-  year      = {2027}
+@misc{ohm2027,
+  title  = {Ohm: Stable Adaptive Optimization of Signed Graph Laplacians},
+  author = {Anonymous},
+  year   = {2027},
+  note   = {Submitted to the International Conference on Machine Learning (ICML)}
 }
 ```
 
 ## 📜 License
 
-This repository is released under the MIT License. See [`LICENSE`](LICENSE).
+Released under the [MIT License](LICENSE).
