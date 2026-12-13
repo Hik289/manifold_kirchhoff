@@ -21,9 +21,9 @@
 > caps every step with a spectral trust region, so that every iterate is a valid model.
 
 <p align="center">
-  <img src="assets/ohm_overview.png" width="96%" alt="Overview of Ohm: signed weights learned from image patches; the Kirchhoff cone of a triangle with the paths of Adam, Adam on log-weights and Ohm; and one Ohm step in three stages with its spectral guarantee">
+  <img src="assets/ohm_overview.png" width="96%" alt="Overview of Ohm: one step in four stages on a curved sheet (scale the gradient by the effective resistances, apply Adam, return to edge units, cap the step in its Dikin ellipsoid), and successive steps inside their Dikin ellipsoids with the spectral guarantee">
 </p>
-<p align="center"><sub><b>Figure 1.</b> (a) Signs learned from image patches: a pixel attracts its side neighbours and repels the pixels two steps away. (b) Edge weights of a triangle in the plane w₁ + w₂ + w₃ = 1: the valid weights form the Kirchhoff cone 𝒦 (the disk), which contains the nonnegative weights (the inscribed triangle). Toward a planted model with a negative edge, Adam leaves 𝒦, Adam on log-weights stops at w₃ = 0, and Ohm reaches it inside trust regions that shrink near the boundary. (c) One step of Ohm.</sub></p>
+<p align="center"><sub><b>Figure 1.</b> The sheet sketches the Kirchhoff cone 𝒦 with its Kirchhoff metric H. Top: one step of Ohm at wₜ. Ohm divides the gradient by the effective resistances Rₜ, runs Adam in these units, divides the Adam step by Rₜ again, and caps its length in the metric H(wₜ) at ρ, which keeps the step in the Dikin ellipsoid ℰₜ. Bottom: each iterate gets its own ellipsoid from H(wₜ₊₁), and the ellipsoids shrink near the boundary of 𝒦. Each new Laplacian is a spectral approximation of the previous one, so all iterates lie in 𝒦 for every step size and every gradient.</sub></p>
 
 ## 📌 At A Glance
 
